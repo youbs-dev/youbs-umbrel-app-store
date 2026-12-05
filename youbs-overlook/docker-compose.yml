@@ -20,3 +20,17 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+  # Lecture seule de la liste des conteneurs Umbrel pour l'adaptateur Docker
+  # (url: http://youbs-overlook_socket-proxy_1:2375). Toute ecriture est refusee,
+  # et le port n'est pas publie : seul le reseau Docker d'Umbrel le joint.
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:3.4.9
+    restart: unless-stopped
+    environment:
+      CONTAINERS: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs: [/run]
