@@ -1,0 +1,22 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-overlook_server_1
+      APP_PORT: 8080
+
+  server:
+    image: ghcr.io/bnlqn/overlook:0.8.1
+    restart: unless-stopped
+    # Utilisateur Umbrel, proprietaire des fichiers deposes via l'app Fichiers
+    user: "1000:1000"
+    environment:
+      TZ: Europe/Paris
+    volumes:
+      # overlook.yaml et .env, en lecture seule : Overlook n'ecrit rien
+      - ${APP_DATA_DIR}/data/config:/etc/overlook:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

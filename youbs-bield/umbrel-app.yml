@@ -1,0 +1,36 @@
+manifestVersion: 1
+id: youbs-bield
+name: Bield
+tagline: Le tableau de bord de toutes les machines de votre réseau Headscale
+icon: https://raw.githubusercontent.com/manasseh-fikadu/bield/main/site/public/favicon.svg
+category: networking
+version: "0.8.1"
+port: 8501
+description: >-
+  Bield est un panneau de contrôle pour les machines de votre réseau Tailscale ou Headscale : état de santé,
+  alertes, conteneurs Docker, terminal et gestionnaire de fichiers dans le navigateur. Pas de mot de passe :
+  c'est votre réseau Headscale qui identifie chaque personne.
+
+
+  Bield rejoint votre réseau comme une machine à part, « bield », sur le serveur https://headscale.youbs.fr.
+  Première connexion : ouvrez l'app depuis Umbrel, puis suivez le lien de connexion. La page de Headscale
+  affiche une commande à lancer dans Headplane (ou « headscale nodes register ») pour enregistrer la machine.
+  La personne qui enregistre Bield en devient le premier administrateur.
+
+
+  Ensuite, Bield s'utilise depuis un appareil connecté au réseau, à l'adresse http://bield (nom MagicDNS),
+  en HTTP sur le port 80 : Headscale ne fournit pas de certificat, mais WireGuard chiffre le trafic.
+  L'accès Docker à la machine Umbrel n'est pas activé (il équivaudrait à un accès root).
+developer: manasseh-fikadu
+website: https://manasseh-fikadu.github.io/bield/
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/manasseh-fikadu/bield
+support: https://github.com/manasseh-fikadu/bield/issues
+gallery: []
+releaseNotes: >-
+  Première version dans le store youbs (Bield 0.8.1).
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

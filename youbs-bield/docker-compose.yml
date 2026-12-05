@@ -1,0 +1,24 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-bield_server_1
+      APP_PORT: 4700
+
+  server:
+    image: ghcr.io/manasseh-fikadu/bield:0.8.1
+    restart: unless-stopped
+    # Utilisateur Umbrel, proprietaire du dossier de donnees (l'image tourne sinon en 65532)
+    user: "1000:1000"
+    environment:
+      BIELD_DATA_DIR: /data
+      BIELD_HOSTNAME: bield
+      BIELD_CONTROL_URL: https://headscale.youbs.fr
+      # La page de connexion n'ecoute par defaut que dans le conteneur. Elle est ouverte
+      # au proxy d'Umbrel, qui la protege par la connexion Umbrel.
+      BIELD_SETUP_LISTEN: 0.0.0.0:4700
+    volumes:
+      # Base de donnees, identite du noeud Tailscale et cle SSH de Bield
+      - ${APP_DATA_DIR}/data:/data

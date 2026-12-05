@@ -1,0 +1,58 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-staaash_server_1
+      APP_PORT: 2113
+      # Staaash a ses propres comptes, et les liens de partage doivent s'ouvrir
+      # sans connexion Umbrel pour les personnes qui les recoivent
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    image: ghcr.io/itsmeares/staaash:v2.1.0
+    restart: unless-stopped
+    # La commande de l'image applique les migrations de la base, puis lance le serveur
+    environment:
+      NODE_ENV: production
+      PORT: "2113"
+      DATABASE_URL: postgresql://staaash:${APP_SEED}@youbs-staaash_db_1:5432/staaash
+      UPLOAD_LOCATION: /data/files
+    volumes:
+      - ${APP_DATA_DIR}/data/files:/data/files
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    image: ghcr.io/itsmeares/staaash:v2.1.0
+    restart: unless-stopped
+    command: node /worker/dist/index.js
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://staaash:${APP_SEED}@youbs-staaash_db_1:5432/staaash
+      UPLOAD_LOCATION: /data/files
+    volumes:
+      - ${APP_DATA_DIR}/data/files:/data/files
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18.1-alpine
+    restart: unless-stopped
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_USER: staaash
+      POSTGRES_PASSWORD: ${APP_SEED}
+      POSTGRES_DB: staaash
+    volumes:
+      # Postgres 18 range ses donnees dans un sous-dossier versionne de /var/lib/postgresql
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U staaash -d staaash"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s

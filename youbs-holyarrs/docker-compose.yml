@@ -1,0 +1,34 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-holyarrs_server_1
+      APP_PORT: 6262
+      # Seerr, Prowlarr, Homepage... passent par l'API compatible, protegee par cle API
+      PROXY_AUTH_WHITELIST: "/api/*"
+
+  server:
+    image: holyarrs/holyarrs:1.3.27
+    restart: unless-stopped
+    environment:
+      PUID: 1000
+      PGID: 1000
+      TZ: Europe/Paris
+      # Noms d'hote acceptes en plus des IP et de localhost
+      HOLYARRS_ALLOWED_HOSTS: umbrel.local,umbrel
+      # Reseau Docker d'Umbrel (app_proxy) : pour voir la vraie adresse des clients
+      HOLYARRS_TRUSTED_PROXIES: 10.21.0.0/16
+      # Les mises a jour passent par le store youbs
+      HOLYARRS_UPDATE_CHECK: "off"
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/config
+      - ${UMBREL_ROOT}/data/storage/downloads:/downloads
+      # Seedbox montee par youbs-rclone (FUSE), visible des que rclone est pret
+      - type: bind
+        source: ${UMBREL_ROOT}/home/Downloads/ftp_share
+        target: /seedbox
+        bind:
+          propagation: rslave
+          create_host_path: true

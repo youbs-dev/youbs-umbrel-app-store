@@ -1,0 +1,38 @@
+manifestVersion: 1
+id: youbs-holyarrs
+name: HolyArrs
+tagline: Séries, films, musique et téléchargements dans une seule app
+icon: https://raw.githubusercontent.com/HolyArrs/HolyArrs/main/deploy/synology/package/PACKAGE_ICON_256.PNG
+category: media
+version: "1.3.27"
+port: 8499
+description: >-
+  HolyArrs regroupe dans une seule application ce que font Sonarr, Radarr, Lidarr, Prowlarr et Bazarr : suivi
+  des séries, films et musique, recherche des sources, téléchargements, sous-titres et demandes. Pas de clé API
+  à chercher pour les métadonnées, et une image très légère.
+
+
+  Il peut tourner à côté de vos apps actuelles : l'import (Paramètres > Import from other apps) lit Sonarr,
+  Radarr, Lidarr, Prowlarr, Seerr, qBittorrent... sans rien y modifier.
+
+
+  Créez le compte propriétaire dès l'installation : il n'y a pas de mot de passe par défaut, et la première
+  personne qui ouvre l'app devient propriétaire. Les dossiers disponibles dans le conteneur sont /downloads
+  (stockage Umbrel « downloads ») et /seedbox (seedbox montée par Rclone Seedbox).
+
+
+  Gardez une copie de la clé maîtresse (Paramètres > Backups > Download key kit) : les sauvegardes ne la
+  contiennent pas.
+developer: HolyArrs
+website: https://docs.holyarrs.com
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/HolyArrs/HolyArrs
+support: https://github.com/HolyArrs/HolyArrs/issues
+gallery: []
+releaseNotes: >-
+  Première version dans le store youbs (HolyArrs 1.3.27).
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

@@ -1,0 +1,26 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-valet_server_1
+      APP_PORT: 7575
+
+  server:
+    image: ghcr.io/askvalet/valet:0.9.0
+    restart: unless-stopped
+    # Utilisateur "node" de l'image, proprietaire des dossiers de donnees Umbrel
+    user: "1000:1000"
+    mem_limit: 512m
+    environment:
+      TZ: Europe/Paris
+    volumes:
+      # Un dossier et non le fichier : les modifications de config.yaml sont vues a chaud
+      - ${APP_DATA_DIR}/data/config:/config
+      # Fond d'ecran, cache des icones, comptes
+      - ${APP_DATA_DIR}/data/data:/app/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

@@ -1,0 +1,34 @@
+manifestVersion: 1
+id: youbs-valet
+name: Valet
+tagline: Parlez à votre homelab, une page d'accueil avec un assistant IA
+icon: https://raw.githubusercontent.com/askvalet/valet/master/public/icons/icon-512.png
+category: developer
+version: "0.9.0"
+port: 8500
+description: >-
+  Valet est une page d'accueil auto-hébergée pour votre homelab, avec un assistant IA intégré : il affiche vos
+  services (Sonarr, Radarr, Seerr, Paperless, Pi-hole, Home Assistant, Ollama...) et répond à vos questions sur
+  eux. Toute action que l'assistant veut faire vous est d'abord demandée.
+
+
+  Au premier lancement, Valet écrit une configuration de départ dans l'app Fichiers > Applications >
+  youbs-valet > data > config > config.yaml ; les modifications sont prises en compte à chaud. Sans connexion
+  activée, Valet est en lecture seule. Pour l'activer, mettez « auth: { mode: local } » dans config.yaml : un
+  code d'installation à usage unique apparaît alors dans le journal de l'app pour créer le premier compte.
+
+
+  Pour un modèle local, indiquez Ollama (http://umbrel.local:11434) dans la section assistant de config.yaml.
+developer: askvalet
+website: https://askvalet.dev
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/askvalet/valet
+support: https://github.com/askvalet/valet/issues
+gallery: []
+releaseNotes: >-
+  Première version dans le store youbs (Valet 0.9.0).
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

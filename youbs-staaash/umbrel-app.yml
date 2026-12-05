@@ -1,0 +1,33 @@
+manifestVersion: 1
+id: youbs-staaash
+name: Staaash
+tagline: Votre propre cloud drive, alternative à Google Drive
+icon: https://raw.githubusercontent.com/itsmeares/staaash/main/design/App/Staaash%20App%20Icon%400.25.png
+category: files
+version: "2.1.0"
+port: 8502
+description: >-
+  Staaash est un drive auto-hébergé, alternative à Google Drive : vos photos, documents et musique restent sur
+  votre Umbrel, accessibles depuis le navigateur, par lien de partage, ou synchronisés avec un client de bureau
+  (Windows, macOS, Linux).
+
+
+  Le premier compte créé devient administrateur : créez-le dès l'installation. Les fichiers sont stockés dans
+  l'app Fichiers > Applications > youbs-staaash > data > files.
+
+
+  Pour les liens de partage depuis l'extérieur, publiez l'app en HTTPS via votre reverse proxy. La connexion
+  unique avec Pocket ID est possible (variables OIDC_* dans docker-compose.yml).
+developer: itsmeares
+website: https://staaash.org
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/itsmeares/staaash
+support: https://github.com/itsmeares/staaash/issues
+gallery: []
+releaseNotes: >-
+  Première version dans le store youbs (Staaash 2.1.0).
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
