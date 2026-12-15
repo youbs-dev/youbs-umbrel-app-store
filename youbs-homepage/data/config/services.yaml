@@ -26,6 +26,8 @@
           type: jellyfin
           url: http://jellyfin_server_1:8096
           key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+          # Jellyfin 12 (10.12) et plus : API sans le prefixe /emby
+          version: 2
           enableBlocks: true
           enableNowPlaying: true
     - Seerr:
