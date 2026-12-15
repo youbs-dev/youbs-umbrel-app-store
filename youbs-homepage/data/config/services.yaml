@@ -1,0 +1,182 @@
+# Tuiles des services : https://gethomepage.dev/configs/services/
+#
+# Les cles API ne sont pas ecrites ici. Ajoutez-les dans les reglages de l'app Homepage
+# (Variables d'environnement), puis redemarrez l'app :
+#   HOMEPAGE_VAR_JELLYFIN_KEY      Jellyfin > Tableau de bord > Cles API
+#   HOMEPAGE_VAR_SEERR_KEY         Seerr > Parametres > General > Cle API
+#   HOMEPAGE_VAR_SONARR_KEY        Sonarr > Settings > General > API Key
+#   HOMEPAGE_VAR_RADARR_KEY        Radarr > Settings > General > API Key
+#   HOMEPAGE_VAR_LIDARR_KEY        Lidarr > Settings > General > API Key
+#   HOMEPAGE_VAR_PROWLARR_KEY      Prowlarr > Settings > General > API Key
+#   HOMEPAGE_VAR_BAZARR_KEY        Bazarr > Settings > General > API Key
+#   HOMEPAGE_VAR_PAPERLESS_TOKEN   Paperless > Mon profil > Jeton d'API
+#   HOMEPAGE_VAR_MEALIE_KEY        Mealie > Profil > Jetons d'API
+#   HOMEPAGE_VAR_HA_TOKEN          Home Assistant > Profil > Securite > Jetons d'acces longue duree
+#   HOMEPAGE_VAR_PIHOLE_KEY        Pi-hole > Settings > Web interface / API > App password
+#
+# Les adresses en <app>_<service>_1 passent par le reseau Docker d'Umbrel (sans page de connexion).
+
+- Médias:
+    - Jellyfin:
+        icon: jellyfin.png
+        description: Films et séries
+        href: http://umbrel.local:8096
+        siteMonitor: http://jellyfin_server_1:8096/health
+        widget:
+          type: jellyfin
+          url: http://jellyfin_server_1:8096
+          key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+          enableBlocks: true
+          enableNowPlaying: true
+    - Seerr:
+        icon: jellyseerr.png
+        description: Demandes de films et séries
+        href: http://umbrel.local:5056
+        siteMonitor: http://jellyseerr_server_1:5055/api/v1/status
+        widget:
+          type: jellyseerr
+          url: http://jellyseerr_server_1:5055
+          key: "{{HOMEPAGE_VAR_SEERR_KEY}}"
+    - Music Assistant:
+        icon: music-assistant.png
+        description: Musique dans toute la maison
+        href: http://umbrel.local:8896
+        siteMonitor: http://192.168.31.144:8896
+
+- Téléchargements:
+    - Sonarr:
+        icon: sonarr.png
+        description: Séries
+        href: http://umbrel.local:8485
+        siteMonitor: http://youbs-sonarr_server_1:8989/ping
+        widget:
+          type: sonarr
+          url: http://youbs-sonarr_server_1:8989
+          key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+    - Radarr:
+        icon: radarr.png
+        description: Films
+        href: http://umbrel.local:8484
+        siteMonitor: http://youbs-radarr_server_1:7878/ping
+        widget:
+          type: radarr
+          url: http://youbs-radarr_server_1:7878
+          key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+    - Lidarr:
+        icon: lidarr.png
+        description: Musique
+        href: http://umbrel.local:8486
+        siteMonitor: http://youbs-lidarr_server_1:8686/ping
+        widget:
+          type: lidarr
+          url: http://youbs-lidarr_server_1:8686
+          key: "{{HOMEPAGE_VAR_LIDARR_KEY}}"
+    - Prowlarr:
+        icon: prowlarr.png
+        description: Indexeurs
+        href: http://umbrel.local:8487
+        siteMonitor: http://youbs-prowlarr_server_1:9696/ping
+        widget:
+          type: prowlarr
+          url: http://youbs-prowlarr_server_1:9696
+          key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+    - Bazarr:
+        icon: bazarr.png
+        description: Sous-titres
+        href: http://umbrel.local:6767
+        siteMonitor: http://bazarr_server_1:6767
+        widget:
+          type: bazarr
+          url: http://bazarr_server_1:6767
+          key: "{{HOMEPAGE_VAR_BAZARR_KEY}}"
+    - Rclone Seedbox:
+        icon: rclone.png
+        description: Téléchargements à distance
+        href: http://umbrel.local:8957
+
+- Applications:
+    - Paperless:
+        icon: paperless-ngx.png
+        description: Documents
+        href: https://paperless.home.youbs.fr
+        siteMonitor: http://192.168.31.144:2349
+        widget:
+          type: paperlessngx
+          url: http://192.168.31.144:2349
+          key: "{{HOMEPAGE_VAR_PAPERLESS_TOKEN}}"
+    - Mealie:
+        icon: mealie.png
+        description: Recettes et repas
+        href: http://umbrel.local:9925
+        siteMonitor: http://mealie_web_1:9000/api/app/about
+        widget:
+          type: mealie
+          url: http://mealie_web_1:9000
+          key: "{{HOMEPAGE_VAR_MEALIE_KEY}}"
+          version: 2
+    - Home Assistant:
+        icon: home-assistant.png
+        description: Maison connectée
+        href: https://homeassistant.youbs.fr
+        siteMonitor: http://192.168.31.70:8123
+        widget:
+          type: homeassistant
+          url: http://192.168.31.70:8123
+          key: "{{HOMEPAGE_VAR_HA_TOKEN}}"
+    - MoneyMatter:
+        icon: mdi-cash-multiple
+        description: Budget
+        href: http://umbrel.local:8490
+        siteMonitor: http://192.168.31.144:8490
+    - Vaultwarden:
+        icon: vaultwarden.png
+        description: Mots de passe
+        href: https://umbrel.local:8089
+        siteMonitor: http://192.168.31.144:8089/alive
+    - WordPress:
+        icon: wordpress.png
+        description: Site web
+        href: http://umbrel.local:8567
+        siteMonitor: http://192.168.31.144:8567/wp-login.php
+
+- Infrastructure:
+    - Umbrel:
+        icon: umbrel.png
+        description: Serveur domestique
+        href: http://umbrel.local
+        siteMonitor: http://192.168.31.144
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        description: Surveillance
+        href: http://umbrel.local:8385/status/homelab
+        siteMonitor: http://192.168.31.144:8385
+        widget:
+          type: uptimekuma
+          url: http://192.168.31.144:8385
+          slug: homelab
+    - Headscale:
+        icon: headscale.png
+        description: VPN (Tailscale)
+        href: http://umbrel.local:8481/admin/
+        siteMonitor: http://youbs-headscale_headscale_1:8080/health
+    - Pocket ID:
+        icon: pocket-id.png
+        description: Connexion unique
+        href: https://auth.youbs.fr
+        siteMonitor: http://youbs-pocket-id_server_1:1411/healthz
+
+- Réseau:
+    - Pi-hole:
+        icon: pi-hole.png
+        description: Blocage des pubs (DNS)
+        href: http://umbrel.local:8482/admin/
+        siteMonitor: http://192.168.31.144:8482/admin/
+        widget:
+          type: pihole
+          url: http://192.168.31.144:8482
+          version: 6
+          key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
+    - UniFi:
+        icon: unifi.png
+        description: Wi-Fi et réseau
+        href: https://umbrel.local:8944

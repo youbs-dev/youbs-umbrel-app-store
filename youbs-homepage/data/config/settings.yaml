@@ -1,0 +1,28 @@
+# Reglages generaux : https://gethomepage.dev/configs/settings/
+title: Homelab Youbs
+language: fr
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+target: _blank
+cardBlur: md
+hideVersion: true
+disableUpdateCheck: true
+
+layout:
+  Médias:
+    style: row
+    columns: 3
+  Téléchargements:
+    style: row
+    columns: 3
+  Applications:
+    style: row
+    columns: 3
+  Infrastructure:
+    style: row
+    columns: 4
+  Réseau:
+    style: row
+    columns: 2

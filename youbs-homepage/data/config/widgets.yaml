@@ -1,0 +1,33 @@
+# Bandeau du haut : https://gethomepage.dev/widgets/
+- greeting:
+    text_size: xl
+    text: Bienvenue sur ton homelab !
+
+- resources:
+    label: Umbrel
+    cpu: true
+    memory: true
+    disk: /
+    cputemp: true
+    uptime: true
+    units: metric
+
+- openmeteo:
+    label: Maison
+    latitude: "{{HOMEPAGE_VAR_LATITUDE}}"
+    longitude: "{{HOMEPAGE_VAR_LONGITUDE}}"
+    timezone: Europe/Paris
+    units: metric
+    cache: 5
+
+- search:
+    provider: duckduckgo
+    target: _blank
+
+- datetime:
+    text_size: l
+    locale: fr
+    format:
+      dateStyle: short
+      timeStyle: short
+      hour12: false

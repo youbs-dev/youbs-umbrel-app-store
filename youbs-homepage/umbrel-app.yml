@@ -1,0 +1,35 @@
+manifestVersion: 1
+id: youbs-homepage
+name: Homepage
+tagline: Le tableau de bord du homelab, avec l'état et les chiffres de chaque service
+icon: https://raw.githubusercontent.com/gethomepage/homepage/main/public/android-chrome-512x512.png
+category: developer
+version: "2.10.0"
+port: 8496
+description: >-
+  Homepage est une page d'accueil pour votre homelab : chaque service y a sa tuile, avec une pastille d'état et
+  des chiffres en direct tirés de son API (séries manquantes dans Sonarr, requêtes de Prowlarr, lecture en cours
+  dans Jellyfin, requêtes bloquées par Pi-hole...). En haut, la charge du processeur, la mémoire, le disque, la
+  température, la météo et la date.
+
+
+  La configuration (services.yaml, widgets.yaml, settings.yaml) se trouve dans l'app Fichiers > Applications >
+  youbs-homepage > data > config. Homepage relit les fichiers à chaque chargement de la page.
+
+
+  Les clés API ne sont pas écrites dans ces fichiers : ajoutez-les dans les réglages de l'app, rubrique
+  Variables d'environnement, sous la forme HOMEPAGE_VAR_SONARR_KEY, HOMEPAGE_VAR_RADARR_KEY... (voir la liste en
+  tête de services.yaml), puis redémarrez l'app.
+developer: gethomepage
+website: https://gethomepage.dev
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/gethomepage/homepage
+support: https://github.com/gethomepage/homepage/issues
+gallery: []
+releaseNotes: >-
+  Première version dans le store youbs (Homepage 2.10.0), préconfigurée pour les apps de ce Umbrel.
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""

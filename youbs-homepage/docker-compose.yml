@@ -1,0 +1,23 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-homepage_server_1
+      APP_PORT: 3000
+
+  server:
+    image: ghcr.io/gethomepage/homepage:v2.10.0@sha256:4bc3722255a9265326a963ec0897fd4281a3431f7506e0b4f72dd51187f2242f
+    restart: unless-stopped
+    environment:
+      # Adresses acceptees par le controle d'hote de Homepage (protection contre le DNS rebinding)
+      HOMEPAGE_ALLOWED_HOSTS: umbrel.local:8496,umbrel:8496,192.168.31.144:8496,100.64.0.4:8496
+      # Utilisateur Umbrel, proprietaire des fichiers modifies via l'app Fichiers
+      PUID: 1000
+      PGID: 1000
+      TZ: Europe/Paris
+      # Les cles API (HOMEPAGE_VAR_*) s'ajoutent dans les reglages de l'app,
+      # rubrique Variables d'environnement : elles ne sont jamais dans ce depot
+    volumes:
+      - ${APP_DATA_DIR}/data/config:/app/config
