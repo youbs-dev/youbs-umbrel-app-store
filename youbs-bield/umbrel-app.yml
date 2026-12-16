@@ -4,7 +4,7 @@ name: Bield
 tagline: Le tableau de bord de toutes les machines de votre réseau Headscale
 icon: https://raw.githubusercontent.com/manasseh-fikadu/bield/main/site/public/favicon.svg
 category: networking
-version: "0.8.1"
+version: "0.10.1"
 port: 8501
 description: >-
   Bield est un panneau de contrôle pour les machines de votre réseau Tailscale ou Headscale : état de santé,
@@ -29,7 +29,7 @@ repo: https://github.com/manasseh-fikadu/bield
 support: https://github.com/manasseh-fikadu/bield/issues
 gallery: []
 releaseNotes: >-
-  Première version dans le store youbs (Bield 0.8.1).
+  Mise a jour vers v0.10.1 : https://github.com/manasseh-fikadu/bield/releases/tag/v0.10.1
 dependencies: []
 path: ""
 defaultUsername: ""
