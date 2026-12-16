@@ -11,7 +11,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: ghcr.io/pocket-id/pocket-id:v2.19.3
+    image: ghcr.io/pocket-id/pocket-id:v3.1.0
     restart: unless-stopped
     environment:
       # Adresse publique (HTTPS obligatoire pour les passkeys)
