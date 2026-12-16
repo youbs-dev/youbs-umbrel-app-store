@@ -48,7 +48,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   frontend:
-    image: letehaha/budget-tracker-fe:v0.33.16
+    image: letehaha/budget-tracker-fe:v0.35.8
     restart: unless-stopped
     depends_on:
       backend:
