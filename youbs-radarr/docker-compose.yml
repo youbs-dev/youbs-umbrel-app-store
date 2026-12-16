@@ -11,7 +11,7 @@ services:
   # Paquet officiel Umbrel sans la dependance a Transmission ni le conteneur
   # "mac" (media-app-configurator) : rien n'est configure automatiquement.
   server:
-    image: linuxserver/radarr:6.4.4@sha256:c960f2b52ec6542dbe6707c5a21e696a7c74fd8b17997454f4d10a55dacee133
+    image: linuxserver/radarr:7.0.3@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994
     restart: on-failure
     environment:
       - PUID=1000

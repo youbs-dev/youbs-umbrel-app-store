@@ -4,7 +4,7 @@ name: Radarr
 tagline: Gestionnaire de collection de films, sans Transmission
 icon: https://getumbrel.github.io/umbrel-apps-gallery/radarr/icon.svg
 category: media
-version: "6.4.4.10685-1"
+version: "7.0.3"
 port: 8484
 description: >-
   Radarr est un gestionnaire de collection de films. Il surveille les sorties, envoie les téléchargements au client de votre choix, puis range et renomme les fichiers dans votre bibliothèque.
@@ -25,7 +25,7 @@ gallery:
   - https://getumbrel.github.io/umbrel-apps-gallery/radarr/2.jpg
   - https://getumbrel.github.io/umbrel-apps-gallery/radarr/3.jpg
 releaseNotes: >-
-  Le dossier /seedbox (montage rclone de /Home/Downloads/ftp_share) est maintenant déclaré dans le paquet avec une propagation de montage : il apparaît dans l'app dès que rclone est prêt, même si l'app a démarré avant lui. L'application s'appelle désormais simplement « Radarr ».
+  Mise a jour vers v7.0.3.10918 : https://github.com/Radarr/Radarr/releases/tag/v7.0.3.10918
 dependencies: []
 path: ""
 defaultUsername: ""
