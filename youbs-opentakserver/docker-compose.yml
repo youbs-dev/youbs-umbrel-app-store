@@ -27,7 +27,7 @@ services:
       APP_PORT: 80
 
   server:
-    image: ghcr.io/brian7704/opentakserver:1.8.3@sha256:6bdc9a59e63696474203a93861d15be96cea3290249362b4522ca74c47427e7d
+    image: ghcr.io/brian7704/opentakserver:1.8.4@sha256:7cf7a037db32d39fa7072ac6131b5b25e9a4df76e86cbf62045a4ebddd897cd4
     depends_on:
       db:
         condition: service_healthy
@@ -49,7 +49,7 @@ services:
   # séparées ots_cot_parser / ots_eud_handler (même en latest) embarquent OTS
   # 1.5.14, incompatible avec le serveur 1.7.13.
   cot_parser:
-    image: ghcr.io/brian7704/opentakserver:1.8.3@sha256:6bdc9a59e63696474203a93861d15be96cea3290249362b4522ca74c47427e7d
+    image: ghcr.io/brian7704/opentakserver:1.8.4@sha256:7cf7a037db32d39fa7072ac6131b5b25e9a4df76e86cbf62045a4ebddd897cd4
     entrypoint: ["/app/venv/bin/cot_parser"]
     healthcheck:
       disable: true
@@ -63,7 +63,7 @@ services:
 
   # Connexions CoT des clients TAK : TCP 8088 et SSL 8089
   eud_handler:
-    image: ghcr.io/brian7704/opentakserver:1.8.3@sha256:6bdc9a59e63696474203a93861d15be96cea3290249362b4522ca74c47427e7d
+    image: ghcr.io/brian7704/opentakserver:1.8.4@sha256:7cf7a037db32d39fa7072ac6131b5b25e9a4df76e86cbf62045a4ebddd897cd4
     entrypoint: ["/app/venv/bin/eud_handler", "--no-ssl"]
     healthcheck:
       disable: true
@@ -78,7 +78,7 @@ services:
     restart: on-failure
 
   eud_handler_ssl:
-    image: ghcr.io/brian7704/opentakserver:1.8.3@sha256:6bdc9a59e63696474203a93861d15be96cea3290249362b4522ca74c47427e7d
+    image: ghcr.io/brian7704/opentakserver:1.8.4@sha256:7cf7a037db32d39fa7072ac6131b5b25e9a4df76e86cbf62045a4ebddd897cd4
     entrypoint: ["/app/venv/bin/eud_handler", "--ssl"]
     healthcheck:
       disable: true
