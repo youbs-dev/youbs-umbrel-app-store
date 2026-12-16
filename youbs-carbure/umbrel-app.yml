@@ -4,7 +4,7 @@ name: Carbure
 tagline: Le budget du foyer, enfin sous contrôle
 icon: https://raw.githubusercontent.com/ltoinel/Carbure/main/portal/icon.png
 category: finance
-version: "1.12.0"
+version: "1.13.0"
 port: 8489
 description: >-
   Carbure est une application de budget familial open-source et auto-hébergée. Elle synchronise vos comptes
@@ -27,7 +27,7 @@ repo: https://github.com/ltoinel/Carbure
 support: https://github.com/ltoinel/Carbure/issues
 gallery: []
 releaseNotes: >-
-  Mise à jour vers Carbure 1.12.0. Le schéma de la base est mis à jour automatiquement au démarrage.
+  Mise a jour vers v1.13.0 : https://github.com/ltoinel/Carbure/releases/tag/v1.13.0
 dependencies: []
 path: ""
 defaultUsername: ""

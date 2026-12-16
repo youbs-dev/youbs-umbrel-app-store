@@ -13,7 +13,7 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*,/.well-known/*"
 
   server:
-    image: ltoinel/carbure:1.12.0@sha256:5e359cdb7b4b6b444a9adc5ec0e741f90a80787efbd76969c5ed6d8d9549ed7d
+    image: ltoinel/carbure:1.13.0@sha256:49fcc76290906da6ae49afe4bcf29e9fc33f6418e745dcc521aa0afcf40c7abc
     restart: unless-stopped
     environment:
       TZ: Europe/Paris
