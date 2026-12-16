@@ -4,7 +4,7 @@ name: Staaash
 tagline: Votre propre cloud drive, alternative à Google Drive
 icon: https://raw.githubusercontent.com/itsmeares/staaash/main/design/App/Staaash%20App%20Icon%400.25.png
 category: files
-version: "2.1.0"
+version: "2.2.0"
 port: 8502
 description: >-
   Staaash est un drive auto-hébergé, alternative à Google Drive : vos photos, documents et musique restent sur
@@ -26,7 +26,7 @@ repo: https://github.com/itsmeares/staaash
 support: https://github.com/itsmeares/staaash/issues
 gallery: []
 releaseNotes: >-
-  Première version dans le store youbs (Staaash 2.1.0).
+  Mise a jour vers v2.2.0 : https://github.com/itsmeares/staaash/releases/tag/v2.2.0
 dependencies: []
 path: ""
 defaultUsername: ""
