@@ -4,7 +4,7 @@ name: Overlook
 tagline: Tout votre homelab sur une seule page, avec ce qui ne va pas en premier
 icon: https://raw.githubusercontent.com/bnlqn/overlook/main/homeassistant/icon.png
 category: developer
-version: "0.8.1.1"
+version: "0.9.0"
 port: 8498
 description: >-
   Overlook est un tableau de bord de homelab centré sur l'état : il lit vos outils de supervision (Uptime Kuma,
@@ -25,8 +25,7 @@ repo: https://github.com/bnlqn/overlook
 support: https://github.com/bnlqn/overlook/issues
 gallery: []
 releaseNotes: >-
-  Ajout d'un proxy Docker en lecture seule : l'adaptateur Docker d'Overlook peut afficher tous les conteneurs
-  d'Umbrel (url: http://youbs-overlook_socket-proxy_1:2375).
+  Mise a jour vers v0.9.0 : https://github.com/bnlqn/overlook/releases/tag/v0.9.0
 dependencies: []
 path: ""
 defaultUsername: ""

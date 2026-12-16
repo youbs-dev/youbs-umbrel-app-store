@@ -8,7 +8,7 @@ services:
       APP_PORT: 8080
 
   server:
-    image: ghcr.io/bnlqn/overlook:0.8.1
+    image: ghcr.io/bnlqn/overlook:0.9.0
     restart: unless-stopped
     # Utilisateur Umbrel, proprietaire des fichiers deposes via l'app Fichiers
     user: "1000:1000"
