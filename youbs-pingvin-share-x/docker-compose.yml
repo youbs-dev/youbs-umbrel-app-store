@@ -11,7 +11,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   server:
-    image: ghcr.io/smp46/pingvin-share-x:v2.1.1
+    image: ghcr.io/smp46/pingvin-share-x:v2.3.0
     restart: unless-stopped
     stop_grace_period: 1m
     environment:

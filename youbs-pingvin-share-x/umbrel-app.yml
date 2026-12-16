@@ -4,7 +4,7 @@ name: Pingvin Share X
 tagline: Partagez des fichiers par lien, comme WeTransfer, depuis votre Umbrel
 icon: https://raw.githubusercontent.com/smp46/pingvin-share-x/main/frontend/public/img/logo.png
 category: files
-version: "2.1.1"
+version: "2.3.0"
 port: 8958
 description: >-
   Pingvin Share X est une plateforme de partage de fichiers auto-hébergée, alternative à WeTransfer. C'est le fork
@@ -27,7 +27,7 @@ repo: https://github.com/smp46/pingvin-share-x
 support: https://github.com/smp46/pingvin-share-x/issues
 gallery: []
 releaseNotes: >-
-  Première version dans le store youbs (Pingvin Share X 2.1.1).
+  Mise a jour vers v2.3.0 : https://github.com/smp46/pingvin-share-x/releases/tag/v2.3.0
 dependencies: []
 path: ""
 defaultUsername: ""
