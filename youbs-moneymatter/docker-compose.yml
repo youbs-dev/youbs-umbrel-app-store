@@ -10,6 +10,9 @@ x-backend-env: &backend-env
   NODE_ENV: production
   IS_SELF_HOST: "true"
   SYSTEM_DEMO_DISABLED: "true"
+  # Inscriptions fermées (les comptes existants ne sont pas touchés). Pour en
+  # rouvrir temporairement, retirer cette ligne ou mettre le nombre de comptes voulu.
+  SYSTEM_MAX_SIGNUPS_ALLOWED: "0"
   # URL d'ouverture de l'app : les cookies, l'origine de confiance et les URLs
   # OAuth du serveur MCP (/mcp) en dépendent. Les clients MCP exigent du HTTPS
   # pour l'OAuth : l'app passe par Nginx Proxy Manager (192.168.31.12) avec le
