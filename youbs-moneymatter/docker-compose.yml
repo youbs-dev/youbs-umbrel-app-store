@@ -19,6 +19,10 @@ x-backend-env: &backend-env
   # Autres adresses autorisées : nom d'hôte, URLs locales d'Umbrel, IP du réseau
   # local et du tailnet Headscale, noms MagicDNS en .ts.net.
   ALLOWED_ORIGINS: https://moneymatter.home.youbs.fr,http://${DEVICE_HOSTNAME}:8490,http://umbrel.local:8490,http://umbrel:8490,http://192.168.31.144:8490,http://192.168.31.145:8490,http://100.64.0.4:8490,http://*.ts.net:8490,https://*.ts.net
+  # Domaine des clés d'accès (passkeys) : sans lui, le serveur annonce
+  # "localhost" et le navigateur refuse d'en créer sur moneymatter.home.youbs.fr.
+  AUTH_RP_ID: moneymatter.home.youbs.fr
+  AUTH_RP_NAME: MoneyMatter
   APPLICATION_JWT_SECRET: ${APP_SEED}
   APP_SESSION_ID_SECRET: ${APP_SEED}
   BETTER_AUTH_SECRET: ${APP_SEED}
