@@ -4,7 +4,7 @@ name: HolyArrs
 tagline: Séries, films, musique et téléchargements dans une seule app
 icon: https://raw.githubusercontent.com/HolyArrs/HolyArrs/main/deploy/synology/package/PACKAGE_ICON_256.PNG
 category: media
-version: "1.4.2"
+version: "1.4.4"
 port: 8499
 description: >-
   HolyArrs regroupe dans une seule application ce que font Sonarr, Radarr, Lidarr, Prowlarr et Bazarr : suivi
@@ -31,7 +31,7 @@ repo: https://github.com/HolyArrs/HolyArrs
 support: https://github.com/HolyArrs/HolyArrs/issues
 gallery: []
 releaseNotes: >-
-  Mise a jour vers 1.4.2 : https://github.com/HolyArrs/HolyArrs/releases/tag/1.4.2
+  Mise a jour vers 1.4.4 : https://github.com/HolyArrs/HolyArrs/releases/tag/1.4.4
 dependencies: []
 path: ""
 defaultUsername: ""
