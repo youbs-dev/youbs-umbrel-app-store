@@ -43,9 +43,38 @@ x-backend-env: &backend-env
 services:
   app_proxy:
     environment:
-      APP_HOST: youbs-moneymatter_frontend_1
-      APP_PORT: 80
+      APP_HOST: youbs-moneymatter_web_1
+      APP_PORT: 8000
       PROXY_AUTH_ADD: "false"
+
+  # Ouverte en HTTP (tuile Umbrel, umbrel.local:8490), l'app ne garde pas la
+  # session : le cookie est "Secure" car BETTER_AUTH_URL est en HTTPS, et le
+  # navigateur le refuse. Caddy renvoie donc ces visites vers l'adresse HTTPS.
+  # Les requêtes relayées par Nginx Proxy Manager (nom de domaine ou
+  # X-Forwarded-Proto https) passent telles quelles, sinon elles boucleraient.
+  web:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    environment:
+      CADDYFILE: |
+        {
+          admin off
+          auto_https off
+          servers {
+            trusted_proxies static private_ranges
+          }
+        }
+        :8000 {
+          @http {
+            not host moneymatter.home.youbs.fr
+            not header X-Forwarded-Proto https
+          }
+          redir @http https://moneymatter.home.youbs.fr{uri} 302
+          reverse_proxy youbs-moneymatter_frontend_1:80
+        }
+    command: ["sh", "-c", "printf '%s' \"$$CADDYFILE\" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile"]
 
   frontend:
     image: letehaha/budget-tracker-fe:v0.36.0
