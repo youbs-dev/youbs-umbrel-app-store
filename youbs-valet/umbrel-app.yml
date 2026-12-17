@@ -4,7 +4,7 @@ name: Valet
 tagline: Parlez à votre homelab, une page d'accueil avec un assistant IA
 icon: https://raw.githubusercontent.com/askvalet/valet/master/public/icons/icon-512.png
 category: developer
-version: "0.9.2"
+version: "0.9.3"
 port: 8500
 description: >-
   Valet est une page d'accueil auto-hébergée pour votre homelab, avec un assistant IA intégré : il affiche vos
@@ -27,7 +27,7 @@ repo: https://github.com/askvalet/valet
 support: https://github.com/askvalet/valet/issues
 gallery: []
 releaseNotes: >-
-  Mise a jour vers v0.9.2 : https://github.com/askvalet/valet/releases/tag/v0.9.2
+  Mise a jour vers v0.9.3 : https://github.com/askvalet/valet/releases/tag/v0.9.3
 dependencies: []
 path: ""
 defaultUsername: ""
