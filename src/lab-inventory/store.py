@@ -63,6 +63,12 @@ def migrate():
             conn.execute("INSERT INTO connectors (provider, model, api_key) VALUES ('claude', ?, ?)",
                          (ai.PROVIDERS["claude"]["default_model"], old_key["value"]))
         conn.execute("DELETE FROM settings WHERE key='anthropic_api_key'")
+        # Limites de consommation par connecteur (utilisées par OpenRouter).
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(connectors)")]
+        if "web_search" not in cols:
+            conn.execute("ALTER TABLE connectors ADD COLUMN web_search INTEGER NOT NULL DEFAULT 1")
+        if "max_tokens" not in cols:
+            conn.execute("ALTER TABLE connectors ADD COLUMN max_tokens INTEGER")
         # Modèles d'IA arrêtés par leur fournisseur : on passe au remplaçant.
         conn.executemany("UPDATE connectors SET model=? WHERE provider=? AND model=?",
                          [(new, provider, old) for (provider, old), new in ai.RETIRED_MODELS.items()])

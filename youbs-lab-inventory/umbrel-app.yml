@@ -4,7 +4,7 @@ name: Lab Inventory
 tagline: Inventoriez vos composants électroniques en les prenant en photo
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/src/lab-inventory/icon.svg
 category: files
-version: "0.9.1"
+version: "0.9.2"
 port: 8765
 description: >-
   Prenez un composant en photo depuis votre smartphone : l'IA (Claude) l'identifie,
@@ -12,7 +12,7 @@ description: >-
   qu'à indiquer la quantité et l'emplacement. Recherche par nom, référence, catégorie ou tiroir.
 
 
-  Nécessite une clé API d'IA (Claude, ChatGPT, Gemini ou Mistral), à ajouter dans les Paramètres de l'app.
+  Nécessite une clé API d'IA (Claude, ChatGPT, Gemini, Mistral ou OpenRouter), à ajouter dans les Paramètres de l'app.
 developer: youbs
 website: https://github.com/youbs-dev/youbs-umbrel-app-store
 submitter: youbs
@@ -21,9 +21,8 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/src/lab-inve
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Identification possible avec l'offre gratuite de Gemini : si la recherche web est refusée, l'app
-  identifie le composant sans elle et l'indique sur la fiche. Modèles ChatGPT et Gemini arrêtés remplacés,
-  y compris dans les connecteurs déjà enregistrés. Les échecs de l'IA apparaissent dans les journaux.
+  Nouveau connecteur OpenRouter à consommation limitée : une recherche web au plus par demande (désactivable),
+  longueur de réponse réglable, et coût de chaque identification affiché sur la fiche.
 dependencies: []
 path: ""
 defaultUsername: ""

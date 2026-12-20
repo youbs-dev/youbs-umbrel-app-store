@@ -1,4 +1,4 @@
-"""Appels aux IA (Claude, ChatGPT, Gemini, Mistral) : identification par photo et recherche d'images."""
+"""Appels aux IA (Claude, ChatGPT, Gemini, Mistral, OpenRouter) : identification par photo et recherche d'images."""
 import base64
 import json
 import logging
@@ -62,7 +62,11 @@ PROVIDERS = {
                "key_url": "https://aistudio.google.com/apikey"},
     "mistral": {"label": "Mistral AI", "default_model": "mistral-medium-latest", "web_search": False,
                 "key_url": "https://console.mistral.ai/api-keys"},
+    # "limits" : réglages de consommation (recherche web, longueur de réponse) proposés à l'ajout du connecteur.
+    "openrouter": {"label": "OpenRouter", "default_model": "anthropic/claude-haiku-5.5", "web_search": True,
+                   "key_url": "https://openrouter.ai/settings/keys", "limits": True},
 }
+DEFAULT_MAX_TOKENS = 3000
 
 # Modèles arrêtés par leur fournisseur -> remplaçant officiel. Les connecteurs enregistrés sont mis à jour au démarrage.
 RETIRED_MODELS = {
@@ -77,10 +81,15 @@ DEFAULT_CATEGORIES = ["Résistance", "Condensateur", "Inductance", "Diode", "LED
 
 
 def identify(images: list[tuple[bytes, str]], provider: str, model: str, api_key: str,
-             categories: list[str] | None = None) -> dict:
-    """images : liste de (contenu, type MIME) d'un même composant ; categories : celles définies dans les paramètres."""
+             categories: list[str] | None = None, web_search: bool = True, max_tokens: int | None = None) -> dict:
+    """images : liste de (contenu, type MIME) d'un même composant ; categories : celles définies dans les paramètres.
+    web_search et max_tokens : limites de consommation du connecteur (OpenRouter)."""
     prompt = PROMPT.replace("__CATEGORIES__", ", ".join(categories or DEFAULT_CATEGORIES))
     encoded = [(base64.b64encode(data).decode(), media_type) for data, media_type in images]
+    if provider == "openrouter":
+        text, cost = _openrouter(encoded, model or PROVIDERS[provider]["default_model"], api_key,
+                                 prompt if web_search else prompt + NO_SEARCH_NOTE, web_search, max_tokens)
+        return {**_parse_json(text), "no_web_search": not web_search, "cost_usd": cost}
     if not PROVIDERS[provider]["web_search"]:
         return _parse_json(_call(provider, model, api_key, prompt + NO_SEARCH_NOTE, encoded))
     try:
@@ -98,9 +107,14 @@ def identify(images: list[tuple[bytes, str]], provider: str, model: str, api_key
         return {**_parse_json(text), "no_web_search": True}
 
 
-def find_images(desc: str, provider: str, model: str, api_key: str) -> list[dict]:
+def find_images(desc: str, provider: str, model: str, api_key: str, max_tokens: int | None = None) -> list[dict]:
     """Demande à l'IA (avec recherche web) des URL d'images du composant décrit."""
-    data = _parse_json(_call(provider, model, api_key, IMAGES_PROMPT.format(desc=desc), []))
+    prompt = IMAGES_PROMPT.format(desc=desc)
+    if provider == "openrouter":
+        text, _ = _openrouter([], model or PROVIDERS[provider]["default_model"], api_key, prompt, True, max_tokens)
+    else:
+        text = _call(provider, model, api_key, prompt, [])
+    data = _parse_json(text)
     return [i for i in data.get("images", []) if isinstance(i, dict) and i.get("url")]
 
 
@@ -182,6 +196,34 @@ def _mistral(images, model, api_key, prompt):
         timeout=TIMEOUT)
     data = _check(r)
     return data["choices"][0]["message"]["content"]
+
+
+def _openrouter(images, model, api_key, prompt, search, max_tokens):
+    """Renvoie (texte, coût en dollars). La consommation est bornée : une recherche web au plus, peu de résultats,
+    raisonnement réduit et réponse limitée à max_tokens."""
+    content = [{"type": "input_text", "text": prompt}]
+    content += [{"type": "input_image", "image_url": f"data:{mt};base64,{b64}"} for b64, mt in images]
+    body = {
+        "model": model,
+        "input": [{"type": "message", "role": "user", "content": content}],
+        "max_output_tokens": max_tokens or DEFAULT_MAX_TOKENS,
+        "reasoning": {"effort": "low"},
+    }
+    if search:
+        body["tools"] = [{"type": "openrouter:web_search", "parameters": {
+            "engine": "exa", "max_results": 4, "max_uses": 1, "max_characters": 2000}}]
+    r = httpx.post("https://openrouter.ai/api/v1/responses", headers={"Authorization": f"Bearer {api_key}"},
+                   json=body, timeout=TIMEOUT)
+    data = _check(r)
+    if data.get("error"):  # erreur pendant la génération, renvoyée avec un code 200
+        err = data["error"]
+        raise RuntimeError(err.get("message") if isinstance(err, dict) else str(err))
+    if data.get("status") == "incomplete":
+        raise RuntimeError(f"réponse coupée par la limite de {body['max_output_tokens']} tokens, "
+                           "à augmenter dans les Paramètres")
+    text = "".join(c.get("text") or "" for item in data.get("output") or [] if item.get("type") == "message"
+                   for c in item.get("content") or [] if c.get("type") == "output_text")
+    return text, (data.get("usage") or {}).get("cost")
 
 
 def _check(r: httpx.Response) -> dict:

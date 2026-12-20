@@ -633,6 +633,16 @@
           <label>Clé API <a id="connKeyLink" target="_blank" rel="noopener" class="small">(obtenir une clé)</a></label>
           <input id="connKey" type="password" autocomplete="off">
           <p id="connSearchNote" class="muted small hidden" style="margin:6px 0 0">Cette IA n'a pas de recherche web : les liens datasheet seront souvent vides.</p>
+          <div id="connLimits" class="hidden">
+            <div class="grid2">
+              <div><label>Recherche web</label><select id="connSearch">
+                <option value="1">Une par demande</option>
+                <option value="0">Aucune (le moins cher)</option>
+              </select></div>
+              <div><label>Longueur maximale de la réponse (tokens)</label><input id="connMaxTokens" type="number" min="500" max="32000" step="500" value="3000"></div>
+            </div>
+            <p class="muted small" style="margin:6px 0 0">Le coût de chaque identification s'affiche sur la fiche. Pour un plafond de dépense, fixez une limite de crédit sur la clé dans OpenRouter.</p>
+          </div>
           <button id="btnAddConn" class="btn primary" style="margin-top:14px"><svg class="i"><use href="#i-plus"/></svg>Ajouter</button>
         </div>
       </div>
@@ -1821,7 +1831,7 @@ function renderConnectors(list) {
   $("#connRows").innerHTML = list.length ? list.map(c => `
     <tr class="${c.enabled ? "" : "off"}" data-id="${c.id}">
       <td>${esc(c.provider_label)}</td>
-      <td>${esc(c.model)}</td>
+      <td>${esc(c.model)}${c.limits ? `<div class="muted small">${c.web_search ? "1 recherche web" : "sans recherche web"}, ${c.max_tokens} tokens max</div>` : ""}</td>
       <td class="key">${esc(c.api_key)}</td>
       <td><span class="pill ${c.enabled ? "green" : "gray"}">${c.enabled ? "Actif" : "Désactivé"}</span></td>
       <td class="acts">
@@ -1843,13 +1853,16 @@ function onProviderChange() {
   $("#connModel").value = p.default_model;
   $("#connKeyLink").href = p.key_url;
   $("#connSearchNote").classList.toggle("hidden", p.web_search);
+  $("#connLimits").classList.toggle("hidden", !p.limits);
 }
 $("#connProvider").onchange = onProviderChange;
 $("#btnAddConn").onclick = async () => {
   const key = $("#connKey").value.trim();
   if (!key) return $("#connKey").focus();
   try {
-    renderConnectors(await api("/api/connectors", json("POST", { provider: $("#connProvider").value, model: $("#connModel").value, api_key: key })));
+    const limits = PROVIDERS.find(x => x.id === $("#connProvider").value).limits
+      ? { web_search: $("#connSearch").value === "1", max_tokens: Number($("#connMaxTokens").value) || null } : {};
+    renderConnectors(await api("/api/connectors", json("POST", { provider: $("#connProvider").value, model: $("#connModel").value, api_key: key, ...limits })));
     $("#connKey").value = ""; refreshKeyBanner(); toast("Connecteur ajouté.");
   } catch (err) { toast(err.message); }
 };

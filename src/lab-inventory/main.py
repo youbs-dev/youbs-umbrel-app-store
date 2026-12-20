@@ -14,7 +14,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import ai
 import extras
@@ -31,6 +31,8 @@ def mask_key(key):
 def connector_to_dict(row):
     d = dict(row)
     d["enabled"] = bool(d["enabled"])
+    d["web_search"] = bool(d["web_search"])
+    d["limits"] = bool(ai.PROVIDERS.get(d["provider"], {}).get("limits"))
     d["api_key"] = mask_key(d["api_key"])
     d["provider_label"] = ai.PROVIDERS.get(d["provider"], {}).get("label", d["provider"])
     return d
@@ -49,6 +51,11 @@ def active_connectors():
         rows = [{"provider": "claude", "model": ai.PROVIDERS["claude"]["default_model"],
                  "api_key": os.environ["ANTHROPIC_API_KEY"]}]
     return rows
+
+
+def can_search(c):
+    """Le connecteur a-t-il accès à la recherche web (IA compatible et recherche non désactivée) ?"""
+    return bool(ai.PROVIDERS.get(c["provider"], {}).get("web_search")) and bool(c.get("web_search", 1))
 
 
 class Component(BaseModel):
@@ -100,6 +107,8 @@ class ConnectorIn(BaseModel):
     provider: str
     model: str | None = None
     api_key: str
+    web_search: bool = True
+    max_tokens: int | None = Field(None, ge=500, le=32000)
 
 
 class ConnectorPatch(BaseModel):
@@ -116,7 +125,7 @@ def read_settings():
     connectors = active_connectors()
     mouser_key = get_setting("mouser_api_key")
     return {"ai_ready": bool(connectors),
-            "ai_web_search": any(ai.PROVIDERS.get(c["provider"], {}).get("web_search") for c in connectors),
+            "ai_web_search": any(can_search(c) for c in connectors),
             "api_key_from_env": bool(os.environ.get("ANTHROPIC_API_KEY")),
             "mouser_key": mask_key(mouser_key) if mouser_key else None,
             "low_stock_threshold": get_low_stock_threshold()}
@@ -227,8 +236,10 @@ def create_connector(c: ConnectorIn):
         raise HTTPException(400, "Clé API manquante.")
     model = (c.model or "").strip() or ai.PROVIDERS[c.provider]["default_model"]
     with db() as conn:
-        conn.execute("INSERT INTO connectors (provider, model, api_key) VALUES (?, ?, ?)",
-                     (c.provider, model, c.api_key.strip()))
+        limits = ai.PROVIDERS[c.provider].get("limits")
+        conn.execute("INSERT INTO connectors (provider, model, api_key, web_search, max_tokens) VALUES (?, ?, ?, ?, ?)",
+                     (c.provider, model, c.api_key.strip(), int(c.web_search) if limits else 1,
+                      (c.max_tokens or ai.DEFAULT_MAX_TOKENS) if limits else None))
     return list_connectors()
 
 
@@ -303,14 +314,16 @@ async def identify(body: IdentifyIn):
     for c in connectors:  # en cas d'échec, on essaie le connecteur actif suivant
         try:
             result = await run_in_threadpool(ai.identify, images, c["provider"], c["model"], c["api_key"],
-                                             category_names())
+                                             category_names(), bool(c.get("web_search", 1)), c.get("max_tokens"))
         except Exception as e:
             errors.append(f"{connector_label(c)} : {e}")
             # La réponse reste un 200 : sans cette ligne, l'échec n'apparaît pas dans les journaux du conteneur.
             logger.warning("Identification impossible avec %s (%s) : %s", connector_label(c), c["model"], e)
             continue
         no_search = ", sans recherche web" if result.pop("no_web_search", False) else ""
-        result["ai_provider"] = f"{connector_label(c)} ({c['model']}{no_search})"
+        cost = result.pop("cost_usd", None)
+        cost = f", {cost:.4f} $".replace(".", ",") if cost is not None else ""
+        result["ai_provider"] = f"{connector_label(c)} ({c['model']}{no_search}{cost})"
         return result
     return {"error": " / ".join(errors)}
 
@@ -439,13 +452,14 @@ async def image_suggestions(body: ImageSearchIn):
         desc = "\n".join(f"- {label} : {value}" for label, value in [
             ("Nom", body.name), ("Référence", body.part_number), ("Fabricant", body.manufacturer),
             ("Boîtier", body.package), ("Catégorie", body.category)] if value)
-        connectors = [c for c in active_connectors() if ai.PROVIDERS.get(c["provider"], {}).get("web_search")]
+        connectors = [c for c in active_connectors() if can_search(c)]
         if not connectors:
             notes.append("IA : aucune IA avec recherche web active")
         for c in connectors:  # premier connecteur qui répond ; les suivants servent de secours
             before = len(images)
             await run_in_threadpool(run, connector_label(c),
-                                    lambda c=c: ai.find_images(desc, c["provider"], c["model"], c["api_key"]))
+                                    lambda c=c: ai.find_images(desc, c["provider"], c["model"], c["api_key"],
+                                                                c.get("max_tokens")))
             if len(images) > before:
                 break
     return {"images": images, "notes": notes}
