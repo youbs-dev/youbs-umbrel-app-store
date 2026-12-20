@@ -11,7 +11,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Bambuddy | `youbs-bambuddy` | 1.2.5.7 |
 | Rclone Seedbox | `youbs-rclone` | 1.75.1.3 |
 | wger | `youbs-wger` | 2.7 |
-| Lab Inventory | `youbs-lab-inventory` | 0.9.2 |
+| Lab Inventory | `youbs-lab-inventory` | 0.9.3 |
 | Headscale (+ Headplane) | `youbs-headscale` | 0.29.4 |
 | Tailscale (Headscale) | `youbs-tailscale` | 1.102.5 |
 | Pi-hole (eno1) | `youbs-pihole` | 2026.09.0.1 |

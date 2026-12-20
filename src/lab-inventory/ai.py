@@ -26,6 +26,14 @@ PROMPT = """Tu reçois une ou plusieurs photos d'un même composant électroniqu
   "notes": "doutes éventuels, marquages illisibles, alternatives possibles"
 }
 Les specs doivent contenir 3 à 8 caractéristiques clés (tension, courant, valeur, tolérance, brochage...).
+Choisis la catégorie selon la fonction principale de l'objet photographié, uniquement dans la liste ci-dessus :
+- carte ou module programmable à microcontrôleur (Arduino, ESP32, ESP8266/ESP-01, Raspberry Pi Pico, Teensy, STM32,
+  M5Stack...) ou microcontrôleur seul : « Microcontrôleur », même s'il s'agit d'une carte ou d'un « module » ;
+- carte qui fait tourner un système comme Linux (Raspberry Pi Zero, 2, 3, 4, 5...) : « Micro-ordinateur » ;
+- carte ou module à relais : « Relais » ; écran, même sur shield ou HAT : « Afficheur » ; capteur sur carte : « Capteur » ;
+- « Module » : seulement les cartes qui n'entrent dans aucune catégorie plus précise (réseau, radio, adaptateur...) ;
+- outil ou accessoire (programmateur, pince de test, porte-piles) : « Autre ».
+Si la catégorie indiquée n'est pas dans la liste, prends la plus proche de la liste.
 Ne mets que des URL que tu as réellement trouvées pendant la recherche."""
 
 NO_SEARCH_NOTE = """
