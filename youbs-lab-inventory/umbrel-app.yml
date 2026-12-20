@@ -4,7 +4,7 @@ name: Lab Inventory
 tagline: Inventoriez vos composants électroniques en les prenant en photo
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/src/lab-inventory/icon.svg
 category: files
-version: "0.9.0"
+version: "0.9.1"
 port: 8765
 description: >-
   Prenez un composant en photo depuis votre smartphone : l'IA (Claude) l'identifie,
@@ -21,10 +21,9 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/src/lab-inve
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Emplacements gérés avec vue par tiroir, étiquettes QR à imprimer, détection des doublons à l'ajout,
-  historique du stock, projets avec import de nomenclature CSV, liste de courses (prix Mouser),
-  export CSV et sauvegarde / restauration, datasheets hors ligne, app installable, et ajout par photo,
-  webcam, images ou saisie manuelle.
+  Identification possible avec l'offre gratuite de Gemini : si la recherche web est refusée, l'app
+  identifie le composant sans elle et l'indique sur la fiche. Modèles ChatGPT et Gemini arrêtés remplacés,
+  y compris dans les connecteurs déjà enregistrés. Les échecs de l'IA apparaissent dans les journaux.
 dependencies: []
 path: ""
 defaultUsername: ""

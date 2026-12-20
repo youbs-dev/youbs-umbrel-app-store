@@ -1,6 +1,7 @@
 """Appels aux IA (Claude, ChatGPT, Gemini, Mistral) : identification par photo et recherche d'images."""
 import base64
 import json
+import logging
 import re
 
 import anthropic
@@ -39,20 +40,36 @@ Réponds UNIQUEMENT avec un objet JSON (sans texte autour) de la forme :
 {{"images": [{{"url": "URL directe de l'image", "page": "URL de la page où tu l'as trouvée"}}]}}
 Donne jusqu'à 10 images, uniquement des URL que tu as réellement vues pendant la recherche."""
 
+logger = logging.getLogger("uvicorn.error")
+
+
+class AIError(RuntimeError):
+    """Refus d'un fournisseur d'IA, avec le code HTTP reçu."""
+    def __init__(self, status: int, msg: str):
+        super().__init__(f"HTTP {status} : {msg}")
+        self.status = status
+
+
 TIMEOUT = httpx.Timeout(180.0, connect=15.0)
 
 # Fournisseurs proposés dans les paramètres. Le modèle par défaut reste modifiable par l'utilisateur.
 PROVIDERS = {
     "claude": {"label": "Claude (Anthropic)", "default_model": "claude-opus-5-5", "web_search": True,
                "key_url": "https://console.anthropic.com/settings/keys"},
-    "openai": {"label": "ChatGPT (OpenAI)", "default_model": "gpt-5", "web_search": True,
+    "openai": {"label": "ChatGPT (OpenAI)", "default_model": "gpt-6.2-sol", "web_search": True,
                "key_url": "https://platform.openai.com/api-keys"},
-    "gemini": {"label": "Gemini (Google)", "default_model": "gemini-2.5-flash", "web_search": True,
+    "gemini": {"label": "Gemini (Google)", "default_model": "gemini-3.5-flash-lite", "web_search": True,
                "key_url": "https://aistudio.google.com/apikey"},
     "mistral": {"label": "Mistral AI", "default_model": "mistral-medium-latest", "web_search": False,
                 "key_url": "https://console.mistral.ai/api-keys"},
 }
 
+# Modèles arrêtés par leur fournisseur -> remplaçant officiel. Les connecteurs enregistrés sont mis à jour au démarrage.
+RETIRED_MODELS = {
+    ("openai", "gpt-5"): "gpt-6.2-sol",                        # arrêté le 11/12/2026
+    ("openai", "gpt-5-2025-08-07"): "gpt-6.2-sol",
+    ("gemini", "gemini-2.5-flash"): "gemini-3.5-flash-lite",   # remplacé le 01/12/2026
+}
 
 DEFAULT_CATEGORIES = ["Résistance", "Condensateur", "Inductance", "Diode", "LED", "Transistor", "Circuit intégré",
                       "Microcontrôleur", "Régulateur", "Capteur", "Module", "Connecteur", "Interrupteur", "Relais",
@@ -63,10 +80,22 @@ def identify(images: list[tuple[bytes, str]], provider: str, model: str, api_key
              categories: list[str] | None = None) -> dict:
     """images : liste de (contenu, type MIME) d'un même composant ; categories : celles définies dans les paramètres."""
     prompt = PROMPT.replace("__CATEGORIES__", ", ".join(categories or DEFAULT_CATEGORIES))
-    if not PROVIDERS[provider]["web_search"]:
-        prompt += NO_SEARCH_NOTE
     encoded = [(base64.b64encode(data).decode(), media_type) for data, media_type in images]
-    return _parse_json(_call(provider, model, api_key, prompt, encoded))
+    if not PROVIDERS[provider]["web_search"]:
+        return _parse_json(_call(provider, model, api_key, prompt + NO_SEARCH_NOTE, encoded))
+    try:
+        return _parse_json(_call(provider, model, api_key, prompt, encoded))
+    except AIError as e:
+        # L'offre gratuite de Gemini n'inclut pas la recherche Google : on identifie alors sans elle.
+        if provider != "gemini" or e.status not in (400, 403, 429):
+            raise
+        logger.warning("Gemini refuse la demande avec recherche web, nouvel essai sans : %s", e)
+        try:
+            text = _gemini(encoded, model or PROVIDERS[provider]["default_model"], api_key, prompt + NO_SEARCH_NOTE,
+                           search=False)
+        except AIError as e2:
+            raise RuntimeError(f"{e2} (avec recherche web : {e})") from e2
+        return {**_parse_json(text), "no_web_search": True}
 
 
 def find_images(desc: str, provider: str, model: str, api_key: str) -> list[dict]:
@@ -125,14 +154,14 @@ def _openai(images, model, api_key, prompt):
                    for c in item.get("content", []) if c.get("type") == "output_text")
 
 
-def _gemini(images, model, api_key, prompt):
+def _gemini(images, model, api_key, prompt, search=True):
     parts = [{"inline_data": {"mime_type": mt, "data": b64}} for b64, mt in images]
     r = httpx.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         headers={"x-goog-api-key": api_key},
         json={
             "contents": [{"parts": parts + [{"text": prompt}]}],
-            "tools": [{"google_search": {}}],
+            **({"tools": [{"google_search": {}}]} if search else {}),
         },
         timeout=TIMEOUT)
     data = _check(r)
@@ -164,7 +193,7 @@ def _check(r: httpx.Response) -> dict:
     if r.is_error:
         err = data.get("error") if isinstance(data, dict) else None
         msg = (err.get("message") if isinstance(err, dict) else err) or data.get("message") or r.text[:200]
-        raise RuntimeError(f"HTTP {r.status_code} : {msg}")
+        raise AIError(r.status_code, msg)
     return data
 
 

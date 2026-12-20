@@ -63,6 +63,9 @@ def migrate():
             conn.execute("INSERT INTO connectors (provider, model, api_key) VALUES ('claude', ?, ?)",
                          (ai.PROVIDERS["claude"]["default_model"], old_key["value"]))
         conn.execute("DELETE FROM settings WHERE key='anthropic_api_key'")
+        # Modèles d'IA arrêtés par leur fournisseur : on passe au remplaçant.
+        conn.executemany("UPDATE connectors SET model=? WHERE provider=? AND model=?",
+                         [(new, provider, old) for (provider, old), new in ai.RETIRED_MODELS.items()])
         # Ancienne version : une seule photo par composant -> liste de photos (la première est la principale).
         if "photos" not in [r["name"] for r in conn.execute("PRAGMA table_info(components)")]:
             conn.execute("ALTER TABLE components ADD COLUMN photos TEXT NOT NULL DEFAULT '[]'")

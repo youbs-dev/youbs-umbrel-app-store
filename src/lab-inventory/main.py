@@ -1,6 +1,7 @@
 """Inventaire de composants électroniques : API + interface web."""
 import base64
 import json
+import logging
 import mimetypes
 import os
 import sqlite3
@@ -104,6 +105,8 @@ class ConnectorIn(BaseModel):
 class ConnectorPatch(BaseModel):
     enabled: bool
 
+
+logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI(title="Lab Inventory")
 
@@ -303,8 +306,11 @@ async def identify(body: IdentifyIn):
                                              category_names())
         except Exception as e:
             errors.append(f"{connector_label(c)} : {e}")
+            # La réponse reste un 200 : sans cette ligne, l'échec n'apparaît pas dans les journaux du conteneur.
+            logger.warning("Identification impossible avec %s (%s) : %s", connector_label(c), c["model"], e)
             continue
-        result["ai_provider"] = f"{connector_label(c)} ({c['model']})"
+        no_search = ", sans recherche web" if result.pop("no_web_search", False) else ""
+        result["ai_provider"] = f"{connector_label(c)} ({c['model']}{no_search})"
         return result
     return {"error": " / ".join(errors)}
 
