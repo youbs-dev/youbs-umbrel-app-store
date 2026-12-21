@@ -165,7 +165,12 @@ function etatInfra() {
 		return [...liste].sort((a, b) => ordre[a.etat] - ordre[b.etat] || a.nom.localeCompare(b.nom, 'fr'))
 	}
 	const serveurs = [
-		cartes.umbrel && {...cartes.umbrel, cle: 'umbrel', services: listeServices('umbrel')},
+		cartes.umbrel && {
+			...cartes.umbrel,
+			cle: 'umbrel',
+			services: listeServices('umbrel'),
+			applications: sources.fusionnerApplications(sources.applicationsUmbrel(), services.umbrel),
+		},
 		cartes.zimaos && {...cartes.zimaos, cle: 'zimaos', services: listeServices('zimaos')},
 		cartes.homeassistant && {...cartes.homeassistant, cle: 'homeassistant'},
 	].filter(Boolean)

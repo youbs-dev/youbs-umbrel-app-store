@@ -462,34 +462,83 @@ function sectionSauvegardes(serveurs) {
 	return section('sauvegardes', 'Sauvegardes', cartes, etatGlobal(avec.flatMap((c) => c.mesures.sauvegardes)))
 }
 
+// ---------- Applications : etat (Uptime Kuma, conteneurs), version, mise a jour ----------
+
+// Ramene les applications d'un serveur a une meme forme : {nom, etat, detail, version, nouvelle}
+function elementsApplications(c) {
+	const surveillance = (m) => ({
+		etat: m.etat,
+		detail: m.reponse_ms != null ? `${nb(m.reponse_ms)} ms` : m.etat === 'erreur' ? 'hors ligne' : '',
+	})
+	if (c.applications?.length && c.cle !== 'zimaos')
+		return c.applications.map((a) => ({
+			nom: a.nom,
+			version: a.version ?? null,
+			nouvelle: a.nouvelle ?? null,
+			...(a.surveillance ? surveillance(a.surveillance) : {etat: a.en_cours ? 'maintenance' : null, detail: a.en_cours ? 'mise à jour en cours' : ''}),
+		}))
+	return [
+		...(c.services ?? []).map((m) => ({nom: m.nom, version: null, nouvelle: null, ...surveillance(m)})),
+		...(c.conteneurs ?? []).map((k) => ({
+			nom: k.nom,
+			etat: k.etat,
+			version: k.version ?? null,
+			nouvelle: null,
+			detail: k.etat === 'erreur' ? esc(k.statut) : `${nb(k.cpu, 1)} % · ${nb(k.memoire_mo)} Mo`,
+		})),
+	]
+}
+
 function sectionServices(serveurs, liens) {
-	const cartes = serveurs.filter((c) => c.services?.length || c.conteneurs?.length)
+	const cartes = serveurs.filter((c) => c.applications?.length || c.services?.length || c.conteneurs?.length)
 	if (!cartes.length) return ''
-	const tous = cartes.flatMap((c) => [...(c.services ?? []), ...(c.conteneurs ?? [])])
-	return section('services', 'Services', cartes.map((c) => carteServices(c, liens)).join(''), etatGlobal(tous))
+	const tous = cartes.flatMap(elementsApplications).filter((e) => e.etat)
+	return section('services', 'Applications', cartes.map((c) => carteServices(c, liens)).join(''), etatGlobal(tous))
 }
 
 function carteServices(c, liens) {
-	const kuma = c.services ?? []
-	const conteneurs = [...(c.conteneurs ?? [])].sort(
-		(a, b) => (a.etat === 'erreur' ? 0 : 1) - (b.etat === 'erreur' ? 0 : 1) || a.nom.localeCompare(b.nom, 'fr'),
-	)
-	const tous = [...kuma, ...conteneurs]
-	const enPanne = tous.filter((s) => s.etat === 'erreur').length
-	const aSurveiller = tous.filter((s) => s.etat === 'attention').length
+	const elements = elementsApplications(c)
+	const enPanne = elements.filter((e) => e.etat === 'erreur').length
+	const aSurveiller = elements.filter((e) => e.etat === 'attention').length
+	const majs = elements.filter((e) => e.nouvelle).length
 	const etat = enPanne ? 'erreur' : aSurveiller ? 'attention' : 'ok'
 	const lienKuma = lienSur(liens?.uptime_kuma)
-	const sous = enPanne
-		? `<span style="color:var(--erreur)">${enPanne} en panne</span> sur ${tous.length}`
-		: `${tous.length} service(s), tous en ligne`
-	const ligne = (s, info) =>
-		`<li><span class="point ${s.etat}"></span><span class="nom">${esc(s.nom)}</span><span class="info">${info}</span></li>`
+	const lienHa = c.cle === 'homeassistant' && lienSur(c.lien) ? `${lienSur(c.lien).replace(/\/$/, '')}/config/updates` : null
+	const lien = lienHa
+		? `<a href="${lienHa}" target="_blank" rel="noopener">Mises à jour ↗</a>`
+		: lienKuma && elements.some((e) => e.detail?.endsWith('ms') || e.detail === 'hors ligne')
+			? `<a href="${lienKuma}" target="_blank" rel="noopener">Uptime Kuma ↗</a>`
+			: ''
+	const sous = [
+		enPanne && `<span style="color:var(--erreur)">${enPanne} en panne</span>`,
+		majs && `<span style="color:var(--accent)">${majs} mise(s) à jour</span>`,
+		`${elements.length} application(s)`,
+	]
+		.filter(Boolean)
+		.join(' · ')
+	const ligne = (e) => {
+		const version = e.nouvelle
+			? `<span class="maj" title="Mise à jour disponible">${esc(e.version)} → ${esc(e.nouvelle)}</span>`
+			: e.version
+				? `<span class="version">${esc(e.version)}</span>`
+				: ''
+		const info = [e.detail, version].filter(Boolean).join(' · ')
+		return `<li><span class="point ${e.etat ?? 'neutre'}"></span><span class="nom">${esc(e.nom)}</span><span class="info">${info}</span></li>`
+	}
+	const ordre = (e) => (e.etat === 'erreur' ? 0 : e.etat === 'attention' ? 1 : e.nouvelle ? 2 : 3)
+	const tries = [...elements].sort((a, b) => ordre(a) - ordre(b) || a.nom.localeCompare(b.nom, 'fr'))
+	const enAvant = tries.filter((e) => ordre(e) < 3)
+	const reste = tries.filter((e) => ordre(e) === 3)
+	const replie = reste.length
+		? enAvant.length
+			? `<details data-cle="apps-${c.cle}"><summary>${reste.length} autre(s) application(s), à jour et en ligne</summary><ul class="services">${reste.map(ligne).join('')}</ul></details>`
+			: `<ul class="services">${reste.map(ligne).join('')}</ul>`
+		: ''
 	return `<section class="carte ${etat}">
-		<div class="entete"><span class="point ${etat}"></span><h3>${esc(c.nom)}</h3>
-			${lienKuma && kuma.length ? `<a href="${lienKuma}" target="_blank" rel="noopener">Uptime Kuma ↗</a>` : ''}</div>
+		<div class="entete"><span class="point ${etat}"></span><h3>${esc(c.nom)}</h3>${lien}</div>
 		<div class="sous">${sous}</div>
-		${kuma.length ? `<div class="groupe">Applications (Uptime Kuma)</div><ul class="services">${kuma.map((s) => ligne(s, s.reponse_ms != null ? `${nb(s.reponse_ms)} ms` : s.etat === 'erreur' ? 'hors ligne' : '')).join('')}</ul>` : ''}
-		${conteneurs.length ? `<div class="groupe">Conteneurs (Glances)</div><ul class="services">${conteneurs.map((s) => ligne(s, s.etat === 'erreur' ? esc(s.statut) : `${nb(s.cpu, 1)} % · ${nb(s.memoire_mo)} Mo`)).join('')}</ul>` : ''}
+		${enAvant.length ? `<ul class="services">${enAvant.map(ligne).join('')}</ul>` : ''}
+		${replie}
 	</section>`
 }
 
