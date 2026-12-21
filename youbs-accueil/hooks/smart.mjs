@@ -135,6 +135,11 @@ function disquesMontes() {
 			})
 		} catch {}
 	}
+	// Racine en overlay (ZimaOS) : la partition de l'eMMC interne porte le systeme
+	if (!disques.some((d) => d.chemin === '/')) {
+		const systeme = disques.find((d) => !d.externe && /^\/dev\/mmcblk/.test(d.peripherique))
+		if (systeme) systeme.nom = 'Système'
+	}
 	return disques.sort((a, b) => a.externe - b.externe || b.total_go - a.total_go)
 }
 

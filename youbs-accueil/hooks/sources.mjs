@@ -154,6 +154,7 @@ export function umbrel(config, s) {
 	const uptime = essayer(() => Number(lire(`${PROC}/uptime`).split(' ')[0]))
 	if (uptime != null) mesures.uptime_s = uptime
 
+	occupationRaid(mesures)
 	return carte({nom, lien: config.lien, mesures, alertes: [...seuils(nom, mesures, s), ...alertesSante(nom, mesures)]})
 }
 
@@ -243,17 +244,36 @@ function santeLocale() {
 	return grouperRaid(resultat)
 }
 
-// Range sous chaque RAID logiciel les disques SMART qui le composent (sdb1 -> /dev/sdb).
+// Peripheriques SMART possibles pour un membre de RAID :
+// sdb1 -> /dev/sdb, nvme2n1 ou nvme2n1p1 -> /dev/nvme2 (controleur, nom donne par smartctl) ou /dev/nvme2n1.
+function peripheriquesMembre(membre) {
+	const nom = membre.replace(/\(F\)$/, '')
+	const nvme = nom.match(/^(nvme\d+)(n\d+)?(p\d+)?$/)
+	if (nvme) return [`/dev/${nvme[1]}`, nvme[2] ? `/dev/${nvme[1]}${nvme[2]}` : null].filter(Boolean)
+	const mmc = nom.match(/^(mmcblk\d+)(p\d+)?$/)
+	if (mmc) return [`/dev/${mmc[1]}`]
+	return [`/dev/${nom}`, `/dev/${nom.replace(/\d+$/, '')}`]
+}
+
+// Range sous chaque RAID logiciel les disques SMART qui le composent.
 function grouperRaid(sante) {
 	if (!sante.raid?.length || !sante.disques?.length) return sante
 	const restants = [...sante.disques]
 	for (const g of sante.raid) {
 		if (g.disques) continue
-		const peripheriques = new Set(g.membres.map((m) => `/dev/${m.replace(/\(F\)$/, '').replace(/p?\d+$/, '')}`))
+		const peripheriques = new Set(g.membres.flatMap(peripheriquesMembre))
 		g.disques = restants.filter((d) => peripheriques.has(d.peripherique))
 		for (const d of g.disques) restants.splice(restants.indexOf(d), 1)
 	}
 	return {...sante, disques: restants}
+}
+
+// Ajoute au RAID l'occupation du volume monte dessus (/dev/md0 -> Storage).
+function occupationRaid(mesures) {
+	for (const g of mesures.raid ?? []) {
+		const volume = (mesures.disques ?? []).find((d) => d.peripherique === `/dev/${g.nom}` || d.peripherique?.endsWith(`/${g.nom}`))
+		if (volume) g.occupation = {nom: volume.nom, pct: volume.pct, total_go: volume.total_go}
+	}
 }
 
 function alertesSante(nom, mesures) {
@@ -379,6 +399,7 @@ export async function zimaos(config, s) {
 				cpu: c.cpu_percent ?? c.cpu?.total ?? null,
 				memoire_mo: (c.memory_usage ?? c.memory?.usage ?? 0) / 1e6,
 			}))
+		occupationRaid(mesures)
 		const alertes = [...seuils(nom, mesures, s), ...alertesSante(nom, mesures)]
 		const STATUTS = {exited: 'arrêté', dead: 'mort', restarting: 'redémarre en boucle', paused: 'en pause', created: 'jamais démarré'}
 		for (const service of services ?? []) {
