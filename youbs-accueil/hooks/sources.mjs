@@ -193,8 +193,13 @@ export function umbrel(config, s) {
 	const uptime = essayer(() => Number(lire(`${PROC}/uptime`).split(' ')[0]))
 	if (uptime != null) mesures.uptime_s = uptime
 
+	mesures.sauvegardes = sauvegardesUmbrel(config.sauvegardes ?? {})
+	const alertesSauvegardes = (mesures.sauvegardes ?? [])
+		.filter((b) => b.probleme)
+		.map((b) => ({niveau: b.etat, texte: `${nom} : sauvegarde ${b.nom.replace(/^Vers/, 'vers')} (${b.detail}), ${b.probleme}`}))
+
 	occupationRaid(mesures)
-	return carte({nom, lien: config.lien, mesures, alertes: [...seuils(nom, mesures, s), ...alertesSante(nom, mesures)]})
+	return carte({nom, lien: config.lien, mesures, alertes: [...seuils(nom, mesures, s), ...alertesSante(nom, mesures), ...alertesSauvegardes]})
 }
 
 // ---------- Sante des disques (SMART et RAID) ----------
@@ -517,6 +522,36 @@ export function applicationsUmbrel() {
 	}
 	cacheApps = {t: Date.now(), apps}
 	return apps
+}
+
+// Sauvegardes d'umbrelOS (fonction Sauvegardes officielle, kopia) : umbreld note dans umbrel.yaml
+// chaque destination (backups.repositories) et l'heure de sa derniere sauvegarde reussie
+// (lastBackup). Il sauvegarde toutes les heures (pas de « prochaine » affichee) et previent lui-meme au-dela de 24 h sans succes.
+// Seuls le chemin et la date sont lus, jamais le mot de passe.
+export function sauvegardesUmbrel(config = {}) {
+	const etat = essayer(() => load(readFileSync(`${UMBREL}/umbrel.yaml`, 'utf8')))
+	const depots = etat?.backups?.repositories
+	if (!Array.isArray(depots) || !depots.length) return null
+	const limiteH = config.alerte_h ?? 24
+	return depots.map((d) => {
+		const chemin = String(d.path ?? '')
+		const morceaux = chemin.split('/').filter(Boolean)
+		const lieu = /^network$/i.test(morceaux[0] ?? '') ? 'NAS' : /^external$/i.test(morceaux[0] ?? '') ? 'disque externe' : null
+		const reussie = Number.isFinite(d.lastBackup) ? d.lastBackup : null
+		const ageH = reussie ? (Date.now() - reussie) / 3600_000 : null
+		let etatSauvegarde = 'ok'
+		let probleme = null
+		if (!reussie) [etatSauvegarde, probleme] = ['attention', 'aucune sauvegarde réussie pour le moment']
+		else if (ageH > limiteH) [etatSauvegarde, probleme] = ['erreur', `aucune sauvegarde réussie depuis plus de ${limiteH} h`]
+		return {
+			nom: lieu === 'NAS' ? 'Vers le NAS' : lieu ? 'Vers le disque externe' : `Vers ${morceaux.at(-1) ?? chemin}`,
+			detail: morceaux.slice(lieu ? 1 : 0).join('/'),
+			chemin,
+			reussie,
+			etat: etatSauvegarde,
+			probleme,
+		}
+	})
 }
 
 // Fusionne les apps d'un serveur et les moniteurs Uptime Kuma : un moniteur est rattache a l'app
