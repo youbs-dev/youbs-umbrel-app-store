@@ -100,16 +100,37 @@ async function infrastructure(idProfil) {
 function vueInfra(d) {
 	return `
 		${bandeau(d.alertes)}
-		<h2>Serveurs</h2>
-		<div class="grille">${d.serveurs.map((s) => carteServeur(s, d.historique)).join('')}</div>
+		${section('serveurs', 'Serveurs', d.serveurs.map((s) => carteServeur(s, d.historique)).join(''))}
 		${sectionServices(d.serveurs, d.liens)}
-		<h2>Réseau et internet</h2>
-		<div class="grille">
+		${section('reseau', 'Réseau et internet', `
 			${d.reseau.pihole ? cartePihole(d.reseau.pihole, d.historique) : ''}
-			${d.reseau.debit ? carteDebit(d.reseau.debit) : ''}
-		</div>
+			${d.reseau.debit ? carteDebit(d.reseau.debit) : ''}`)}
 		<p class="discret" style="margin-top:24px;font-size:12px">Mis à jour à ${heure(d.maj)}</p>`
 }
+
+// Sections repliables. L'etat est garde dans le navigateur, pour chaque profil.
+const cleMasquees = () => `sections-masquees:${localStorage.getItem('profil') ?? ''}`
+const masquees = () => new Set(JSON.parse(localStorage.getItem(cleMasquees()) ?? '[]'))
+
+function section(cle, titre, cartes) {
+	const masquee = masquees().has(cle)
+	return `<section class="bloc${masquee ? ' replie' : ''}" data-section="${cle}">
+		<div class="titre-section"><h2>${esc(titre)}</h2>
+			<button class="replier" type="button" aria-expanded="${!masquee}">${masquee ? 'Afficher' : 'Masquer'}</button></div>
+		<div class="grille">${cartes}</div></section>`
+}
+
+contenu.addEventListener('click', (evenement) => {
+	const bouton = evenement.target.closest('button.replier')
+	if (!bouton) return
+	const bloc = bouton.closest('.bloc')
+	const ensemble = masquees()
+	const replie = bloc.classList.toggle('replie')
+	replie ? ensemble.add(bloc.dataset.section) : ensemble.delete(bloc.dataset.section)
+	localStorage.setItem(cleMasquees(), JSON.stringify([...ensemble]))
+	bouton.textContent = replie ? 'Afficher' : 'Masquer'
+	bouton.setAttribute('aria-expanded', String(!replie))
+})
 
 function bandeau(alertes) {
 	if (!alertes.length)
@@ -254,7 +275,7 @@ function blocSante(c) {
 function sectionServices(serveurs, liens) {
 	const cartes = serveurs.filter((c) => c.services?.length || c.conteneurs?.length)
 	if (!cartes.length) return ''
-	return `<h2>Services</h2><div class="grille">${cartes.map((c) => carteServices(c, liens)).join('')}</div>`
+	return section('services', 'Services', cartes.map((c) => carteServices(c, liens)).join(''))
 }
 
 function carteServices(c, liens) {
