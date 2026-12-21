@@ -2,10 +2,11 @@
 // et l'ecrit dans /data/smart.json pour le serveur principal. Il tourne dans un conteneur a part,
 // le seul de l'app qui a acces aux disques (smartctl doit lire les peripheriques bruts).
 import {execFile} from 'node:child_process'
-import {renameSync, writeFileSync} from 'node:fs'
+import {readFileSync, renameSync, writeFileSync} from 'node:fs'
 
 const DONNEES = process.env.DATA_DIR ?? '/data'
 const PERIODE_MS = Number(process.env.SMART_PERIODE_MS ?? 30 * 60_000)
+const RAPL = process.env.RAPL_DIR ?? '/sys/devices/virtual/powercap/intel-rapl/intel-rapl:0'
 
 // smartctl rend un code de sortie non nul des qu'un indicateur est leve (bits d'etat) :
 // on lit quand meme sa sortie JSON.
@@ -73,3 +74,25 @@ async function lire() {
 
 await lire().catch((e) => console.error(`SMART : ${e.message}`))
 setInterval(() => lire().catch((e) => console.error(`SMART : ${e.message}`)), PERIODE_MS)
+
+// Consommation du processeur (compteur Intel RAPL, lisible par root seulement), moyenne sur 15 s.
+const energie = () => ({uj: Number(readFileSync(`${RAPL}/energy_uj`, 'utf8')), ms: performance.now()})
+let avant = null
+function puissance() {
+	try {
+		const apres = energie()
+		if (avant) {
+			let ecart = apres.uj - avant.uj
+			if (ecart < 0) ecart += Number(readFileSync(`${RAPL}/max_energy_range_uj`, 'utf8'))
+			const watts = ecart / 1000 / (apres.ms - avant.ms)
+			writeFileSync(`${DONNEES}/puissance.json.tmp`, JSON.stringify({t: Date.now(), watts}))
+			renameSync(`${DONNEES}/puissance.json.tmp`, `${DONNEES}/puissance.json`)
+		}
+		avant = apres
+	} catch (erreur) {
+		if (avant !== false) console.error(`Consommation indisponible : ${erreur.message}`)
+		avant = false
+	}
+}
+puissance()
+setInterval(() => avant !== false && puissance(), 15_000)
