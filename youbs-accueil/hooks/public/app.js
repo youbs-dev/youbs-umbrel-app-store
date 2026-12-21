@@ -101,7 +101,8 @@ function vueInfra(d) {
 	return `
 		${bandeau(d.alertes)}
 		<h2>Serveurs</h2>
-		<div class="grille">${d.serveurs.map((s) => carteServeur(s, d.historique, d.liens)).join('')}</div>
+		<div class="grille">${d.serveurs.map((s) => carteServeur(s, d.historique)).join('')}</div>
+		${sectionServices(d.serveurs, d.liens)}
 		<h2>Réseau et internet</h2>
 		<div class="grille">
 			${d.reseau.pihole ? cartePihole(d.reseau.pihole, d.historique) : ''}
@@ -154,7 +155,7 @@ function duree(secondes) {
 	return j ? `${j} j ${h} h` : `${h} h ${Math.floor((secondes % 3600) / 60)} min`
 }
 
-function carteServeur(c, historique, liens) {
+function carteServeur(c, historique) {
 	const m = c.mesures ?? {}
 	if (!Object.keys(m).length)
 		return `<section class="carte erreur">${entete(c)}<p class="erreur-texte">${esc(c.alertes[0]?.texte ?? 'Aucune donnée')}</p></section>`
@@ -204,7 +205,7 @@ function carteServeur(c, historique, liens) {
 
 	return `<section class="carte ${c.etat}">${entete(c, sous)}
 		${stats.length ? `<div class="stats">${stats.join('')}</div>` : ''}
-		${disques}${blocSante(c)}${ha}${blocServices(c, liens)}</section>`
+		${disques}${blocSante(c)}${ha}</section>`
 }
 
 function blocSante(c) {
@@ -248,32 +249,36 @@ function blocSante(c) {
 	</details>`
 }
 
-function blocServices(c, liens) {
-	// Conteneurs lus par Glances (ZimaOS) et moniteurs d'Uptime Kuma, fusionnes par nom.
+// Section « Services » : une carte par serveur, avec les moniteurs d'Uptime Kuma
+// et, pour ZimaOS, les conteneurs lus par Glances.
+function sectionServices(serveurs, liens) {
+	const cartes = serveurs.filter((c) => c.services?.length || c.conteneurs?.length)
+	if (!cartes.length) return ''
+	return `<h2>Services</h2><div class="grille">${cartes.map((c) => carteServices(c, liens)).join('')}</div>`
+}
+
+function carteServices(c, liens) {
 	const kuma = c.services ?? []
-	const conteneurs = c.conteneurs ?? []
-	if (!kuma.length && !conteneurs.length) return ''
-	const enPanne = kuma.filter((s) => s.etat === 'erreur').length + conteneurs.filter((s) => s.etat === 'erreur').length
+	const conteneurs = [...(c.conteneurs ?? [])].sort(
+		(a, b) => (a.etat === 'erreur' ? 0 : 1) - (b.etat === 'erreur' ? 0 : 1) || a.nom.localeCompare(b.nom, 'fr'),
+	)
+	const tous = [...kuma, ...conteneurs]
+	const enPanne = tous.filter((s) => s.etat === 'erreur').length
+	const aSurveiller = tous.filter((s) => s.etat === 'attention').length
+	const etat = enPanne ? 'erreur' : aSurveiller ? 'attention' : 'ok'
 	const lienKuma = lienSur(liens?.uptime_kuma)
-	const lignesKuma = kuma
-		.map(
-			(s) => `<li><span class="point ${s.etat}"></span><span class="nom">${esc(s.nom)}</span>
-			<span class="info">${s.reponse_ms != null ? `${nb(s.reponse_ms)} ms` : ''}</span></li>`,
-		)
-		.join('')
-	const lignesConteneurs = [...conteneurs]
-		.sort((a, b) => (a.etat === 'erreur' ? 0 : 1) - (b.etat === 'erreur' ? 0 : 1) || a.nom.localeCompare(b.nom, 'fr'))
-		.map(
-			(s) => `<li><span class="point ${s.etat}"></span><span class="nom">${esc(s.nom)}</span>
-			<span class="info">${nb(s.cpu, 1)} % · ${nb(s.memoire_mo)} Mo</span></li>`,
-		)
-		.join('')
-	return `<details data-cle="services-${c.cle}" ${enPanne ? 'open' : ''}>
-		<summary>Services <span class="compte">${enPanne ? `<span style="color:var(--erreur)">${enPanne} en panne</span> · ` : ''}${kuma.length + conteneurs.length} suivis</span></summary>
-		${lignesKuma ? `<ul class="services">${lignesKuma}</ul>` : ''}
-		${lignesConteneurs ? `<div class="discret" style="font-size:12px;margin-top:10px">Conteneurs (Glances)</div><ul class="services">${lignesConteneurs}</ul>` : ''}
-		${lienKuma && kuma.length ? `<a class="discret" style="font-size:12px" href="${lienKuma}" target="_blank" rel="noopener">Ouvrir Uptime Kuma ↗</a>` : ''}
-	</details>`
+	const sous = enPanne
+		? `<span style="color:var(--erreur)">${enPanne} en panne</span> sur ${tous.length}`
+		: `${tous.length} service(s), tous en ligne`
+	const ligne = (s, info) =>
+		`<li><span class="point ${s.etat}"></span><span class="nom">${esc(s.nom)}</span><span class="info">${info}</span></li>`
+	return `<section class="carte ${etat}">
+		<div class="entete"><span class="point ${etat}"></span><h3>${esc(c.nom)}</h3>
+			${lienKuma && kuma.length ? `<a href="${lienKuma}" target="_blank" rel="noopener">Uptime Kuma ↗</a>` : ''}</div>
+		<div class="sous">${sous}</div>
+		${kuma.length ? `<div class="groupe">Applications (Uptime Kuma)</div><ul class="services">${kuma.map((s) => ligne(s, s.reponse_ms != null ? `${nb(s.reponse_ms)} ms` : s.etat === 'erreur' ? 'hors ligne' : '')).join('')}</ul>` : ''}
+		${conteneurs.length ? `<div class="groupe">Conteneurs (Glances)</div><ul class="services">${conteneurs.map((s) => ligne(s, s.etat === 'erreur' ? esc(s.statut) : `${nb(s.cpu, 1)} % · ${nb(s.memoire_mo)} Mo`)).join('')}</ul>` : ''}
+	</section>`
 }
 
 function cartePihole(c, historique) {

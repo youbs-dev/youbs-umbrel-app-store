@@ -171,3 +171,4 @@ button:disabled { opacity: .5; cursor: default; }
 .etiquette { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #23314d; color: var(--accent); margin-left: 4px; }
 .probleme { color: var(--attention); font-size: 12px; white-space: normal; }
 .point.inconnu { background: var(--discret); }
+.groupe { color: var(--discret); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: -8px; }
