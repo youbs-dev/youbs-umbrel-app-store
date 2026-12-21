@@ -39,7 +39,8 @@ infrastructure:
     nom: Home Assistant
     url: http://192.168.1.10:8123
     jeton: ""
-    # Entites de l'integration System Monitor (laisser vide si absente)
+    # Facultatif : les capteurs System Monitor sont trouves tout seuls (anglais ou francais).
+    # A renseigner seulement pour imposer d'autres entites.
     entites:
       cpu: sensor.system_monitor_processor_use
       memoire: sensor.system_monitor_memory_usage
