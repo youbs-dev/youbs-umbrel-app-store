@@ -138,7 +138,7 @@ function echantillonner() {
 	for (const [cle, carte] of Object.entries(cartes)) {
 		if (!carte?.mesures) continue
 		const m = carte.mesures
-		point[cle] = {cpu: m.cpu ?? null, memoire: m.memoire ?? null, temperature: m.temperature ?? null}
+		point[cle] = {cpu: m.cpu ?? null, memoire: m.memoire ?? null, temperature: m.temperature ?? null, watts: m.watts ?? null}
 		if (cle === 'pihole') point[cle] = {requetes: m.requetes ?? null, pct_bloquees: m.pct_bloquees ?? null}
 	}
 	const limite = Date.now() - (infra().historique_h ?? 6) * 3600 * 1000

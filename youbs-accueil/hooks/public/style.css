@@ -198,3 +198,10 @@ button.petit { padding: 2px 10px; font-size: 12px; color: var(--discret); flex: 
 .alertes-vues { margin-top: 8px; }
 .alertes-vues summary { font-size: 12px; }
 .alertes-vues li { font-size: 13px; color: var(--discret); }
+/* Courbes : survol, toucher et detail */
+.stat.avec-courbe { cursor: pointer; }
+.courbe { position: relative; touch-action: pan-y; }
+.courbe .curseur { position: absolute; top: 4px; bottom: 0; width: 1px; background: var(--texte); opacity: .5; pointer-events: none; }
+.courbe .bulle { position: absolute; bottom: 100%; transform: translateX(-50%); margin-bottom: 2px; padding: 2px 6px; border-radius: 6px; background: var(--texte); color: var(--fond); font-size: 11px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.detail-courbe { display: none; margin-top: 6px; font-size: 11px; color: var(--discret); line-height: 1.4; }
+.stat.deplie .detail-courbe { display: block; }
