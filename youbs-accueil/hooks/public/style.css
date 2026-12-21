@@ -177,3 +177,6 @@ button:disabled { opacity: .5; cursor: default; }
 .replier { padding: 4px 12px; font-size: 12px; color: var(--discret); }
 .bloc.replie .grille { display: none; }
 .bloc.replie .titre-section { border-bottom: 1px solid var(--bord); padding-bottom: 10px; }
+.services li.raid .nom { font-weight: 600; }
+.services li.enfant { padding-left: 22px; border-top-style: dashed; position: relative; }
+.services li.enfant::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 50%; width: 10px; border-left: 1px solid var(--bord); border-bottom: 1px solid var(--bord); }
