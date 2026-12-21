@@ -30,6 +30,8 @@ infrastructure:
     glances: http://192.168.1.20:61208
     api: 4
     lien: http://192.168.1.20
+    # Conteneur SMART d'Accueil installe sur le NAS (sante des disques et RAID)
+    sante: http://192.168.1.20:61209
     conteneurs_masques: []
 
   # Home Assistant : jeton longue duree (Profil > Securite > Jetons d'acces longue duree)
