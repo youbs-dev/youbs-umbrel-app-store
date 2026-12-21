@@ -100,11 +100,11 @@ async function infrastructure(idProfil) {
 function vueInfra(d) {
 	return `
 		${bandeau(d.alertes)}
-		${section('serveurs', 'Serveurs', d.serveurs.map((s) => carteServeur(s, d.historique)).join(''))}
+		${section('serveurs', 'Serveurs', d.serveurs.map((s) => carteServeur(s, d.historique)).join(''), etatGlobal(d.serveurs))}
 		${sectionServices(d.serveurs, d.liens)}
 		${section('reseau', 'Réseau et internet', `
 			${d.reseau.pihole ? cartePihole(d.reseau.pihole, d.historique) : ''}
-			${d.reseau.debit ? carteDebit(d.reseau.debit) : ''}`)}
+			${d.reseau.debit ? carteDebit(d.reseau.debit) : ''}`, etatGlobal([d.reseau.pihole, d.reseau.debit]))}
 		<p class="discret" style="margin-top:24px;font-size:12px">Mis à jour à ${heure(d.maj)}</p>`
 }
 
@@ -112,10 +112,17 @@ function vueInfra(d) {
 const cleMasquees = () => `sections-masquees:${localStorage.getItem('profil') ?? ''}`
 const masquees = () => new Set(JSON.parse(localStorage.getItem(cleMasquees()) ?? '[]'))
 
-function section(cle, titre, cartes) {
+// Etat d'une section : vert si tout va bien, orange au moindre probleme.
+const etatGlobal = (elements) => {
+	const etats = elements.filter(Boolean).map((e) => e.etat)
+	return !etats.length ? null : etats.some((e) => e === 'erreur' || e === 'attention') ? 'attention' : 'ok'
+}
+
+function section(cle, titre, cartes, etat) {
 	const masquee = masquees().has(cle)
+	const puce = etat ? `<span class="point ${etat}" title="${etat === 'ok' ? 'Tout va bien' : 'Au moins un problème'}"></span>` : ''
 	return `<section class="bloc${masquee ? ' replie' : ''}" data-section="${cle}">
-		<div class="titre-section"><h2>${esc(titre)}</h2>
+		<div class="titre-section"><h2>${puce}${esc(titre)}</h2>
 			<button class="replier" type="button" aria-expanded="${!masquee}">${masquee ? 'Afficher' : 'Masquer'}</button></div>
 		<div class="grille">${cartes}</div></section>`
 }
@@ -302,7 +309,8 @@ function blocSante(c) {
 function sectionServices(serveurs, liens) {
 	const cartes = serveurs.filter((c) => c.services?.length || c.conteneurs?.length)
 	if (!cartes.length) return ''
-	return section('services', 'Services', cartes.map((c) => carteServices(c, liens)).join(''))
+	const tous = cartes.flatMap((c) => [...(c.services ?? []), ...(c.conteneurs ?? [])])
+	return section('services', 'Services', cartes.map((c) => carteServices(c, liens)).join(''), etatGlobal(tous))
 }
 
 function carteServices(c, liens) {

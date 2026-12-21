@@ -4,7 +4,7 @@ name: Accueil
 tagline: La page d'accueil de la maison, une page par profil
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.13"
+version: "0.1.14"
 port: 8504
 description: >-
   Accueil est la page d'accueil de la maison : chacun choisit son profil à l'ouverture, sans mot de passe,
@@ -36,7 +36,7 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Home Assistant : processeur, mémoire, température et disques trouvés tout seuls dans l'intégration System Monitor, quelle que soit la langue.
+  Puce d'état sur chaque section (Serveurs, Services, Réseau et internet) : verte si tout va bien, orange au moindre problème.
 dependencies: []
 path: ""
 defaultUsername: ""
