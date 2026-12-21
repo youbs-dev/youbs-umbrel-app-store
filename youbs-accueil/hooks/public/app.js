@@ -468,7 +468,7 @@ function sectionSauvegardes(serveurs) {
 function elementsApplications(c) {
 	const surveillance = (m) => ({
 		etat: m.etat,
-		detail: m.reponse_ms != null ? `${nb(m.reponse_ms)} ms` : m.etat === 'erreur' ? 'hors ligne' : '',
+		detail: m.etat === 'erreur' ? 'hors ligne' : m.reponse_ms != null && m.reponse_ms >= 0 ? `${nb(m.reponse_ms)} ms` : '',
 	})
 	if (c.applications?.length && c.cle !== 'zimaos')
 		return c.applications.map((a) => ({
@@ -516,14 +516,14 @@ function carteServices(c, liens) {
 	]
 		.filter(Boolean)
 		.join(' · ')
+	// Une ligne en colonnes : etat, nom, mesure (temps de reponse ou charge), version
 	const ligne = (e) => {
 		const version = e.nouvelle
-			? `<span class="maj" title="Mise à jour disponible">${esc(e.version)} → ${esc(e.nouvelle)}</span>`
+			? `<span class="badge maj" title="Mise à jour disponible : ${esc(e.version)} → ${esc(e.nouvelle)}">${esc(e.version)} → ${esc(e.nouvelle)}</span>`
 			: e.version
-				? `<span class="version">${esc(e.version)}</span>`
+				? `<span class="badge" title="Version installée">${esc(e.version)}</span>`
 				: ''
-		const info = [e.detail, version].filter(Boolean).join(' · ')
-		return `<li><span class="point ${e.etat ?? 'neutre'}"></span><span class="nom">${esc(e.nom)}</span><span class="info">${info}</span></li>`
+		return `<li class="app"><span class="point ${e.etat ?? 'neutre'}"></span><span class="titre-app"><span class="nom" title="${esc(e.nom)}">${esc(e.nom)}</span>${version}</span><span class="mesure${e.etat === 'erreur' ? ' hs' : ''}">${e.detail ?? ''}</span></li>`
 	}
 	const ordre = (e) => (e.etat === 'erreur' ? 0 : e.etat === 'attention' ? 1 : e.nouvelle ? 2 : 3)
 	const tries = [...elements].sort((a, b) => ordre(a) - ordre(b) || a.nom.localeCompare(b.nom, 'fr'))
@@ -531,13 +531,13 @@ function carteServices(c, liens) {
 	const reste = tries.filter((e) => ordre(e) === 3)
 	const replie = reste.length
 		? enAvant.length
-			? `<details data-cle="apps-${c.cle}"><summary>${reste.length} autre(s) application(s), à jour et en ligne</summary><ul class="services">${reste.map(ligne).join('')}</ul></details>`
-			: `<ul class="services">${reste.map(ligne).join('')}</ul>`
+			? `<details data-cle="apps-${c.cle}"><summary>${reste.length} autre(s) application(s), à jour et en ligne</summary><ul class="services apps">${reste.map(ligne).join('')}</ul></details>`
+			: `<ul class="services apps">${reste.map(ligne).join('')}</ul>`
 		: ''
 	return `<section class="carte ${etat}">
 		<div class="entete"><span class="point ${etat}"></span><h3>${esc(c.nom)}</h3>${lien}</div>
 		<div class="sous">${sous}</div>
-		${enAvant.length ? `<ul class="services">${enAvant.map(ligne).join('')}</ul>` : ''}
+		${enAvant.length ? `<ul class="services apps">${enAvant.map(ligne).join('')}</ul>` : ''}
 		${replie}
 	</section>`
 }
