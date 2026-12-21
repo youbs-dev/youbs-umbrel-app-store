@@ -14,6 +14,46 @@ const ICI = new URL('.', import.meta.url).pathname
 const PUBLIC = join(ICI, 'public')
 const FICHIER_CONFIG = `${DONNEES}/config.yaml`
 const FICHIER_HISTORIQUE = `${DONNEES}/historique.json`
+const FICHIER_VUES = `${DONNEES}/alertes-vues.json`
+
+// ---------- Alertes marquees « vues » ----------
+// Une alerte vue est masquee du bandeau tant que son texte ne change pas : les compteurs
+// (secteurs, nombre de mises a jour...) font partie du texte, donc une aggravation la fait
+// revenir. Une alerte vue qui disparait plus d'une heure est oubliee.
+let vues = {}
+try {
+	vues = JSON.parse(readFileSync(FICHIER_VUES, 'utf8'))
+} catch {}
+function sauverVues() {
+	try {
+		writeFileSync(`${FICHIER_VUES}.tmp`, JSON.stringify(vues))
+		renameSync(`${FICHIER_VUES}.tmp`, FICHIER_VUES)
+	} catch (erreur) {
+		console.error(`Alertes vues non enregistrées : ${erreur.message}`)
+	}
+}
+function marquerVues(textes, vu) {
+	for (const texte of textes) {
+		if (vu) vues[texte] = {depuis: Date.now(), presente: Date.now()}
+		else delete vues[texte]
+	}
+	sauverVues()
+}
+function lireCorps(requete) {
+	return new Promise((resoudre) => {
+		let corps = ''
+		requete.on('data', (morceau) => {
+			if (corps.length < 100_000) corps += morceau
+		})
+		requete.on('end', () => {
+			try {
+				resoudre(JSON.parse(corps || '{}'))
+			} catch {
+				resoudre({})
+			}
+		})
+	})
+}
 
 // ---------- Configuration, relue a chaud ----------
 
@@ -148,6 +188,24 @@ function etatInfra() {
 			if (m.etat === 'erreur') alertes.push({niveau: 'erreur', texte: `${nomServeur} : ${m.nom} ne répond pas`})
 	}
 	alertes.sort((a, b) => (a.niveau === 'erreur' ? 0 : 1) - (b.niveau === 'erreur' ? 0 : 1))
+	// Source (le serveur ou le service) et detail, pour regrouper le bandeau
+	const maintenant = Date.now()
+	let change = false
+	for (const a of alertes) {
+		const i = a.texte.indexOf(' : ')
+		a.source = i > 0 ? a.texte.slice(0, i) : 'Accueil'
+		a.detail = i > 0 ? a.texte.slice(i + 3) : a.texte
+		if (vues[a.texte]) {
+			a.vue = true
+			vues[a.texte].presente = maintenant
+		}
+	}
+	for (const [texte, v] of Object.entries(vues))
+		if (maintenant - v.presente > 3600_000) {
+			delete vues[texte]
+			change = true
+		}
+	if (change) sauverVues()
 
 	return {
 		maj: Date.now(),
@@ -201,6 +259,13 @@ createServer(async (requete, reponse) => {
 			const admin = p.role === 'admin'
 			if (!m[2]) return envoyerJson(reponse, 200, {id: p.id, nom: p.nom, role: p.role})
 			if (m[2] === '/infrastructure' && admin) return envoyerJson(reponse, 200, etatInfra())
+			if ((m[2] === '/alertes/vues' || m[2] === '/alertes/revoir') && admin && requete.method === 'POST') {
+				const corps = await lireCorps(requete)
+				const actives = etatInfra().alertes.map((a) => a.texte)
+				const textes = corps.tout ? actives : [String(corps.texte ?? '')].filter((t) => actives.includes(t) || vues[t])
+				marquerVues(textes, m[2] === '/alertes/vues')
+				return envoyerJson(reponse, 200, {ok: true})
+			}
 			if (m[2] === '/debit/tester' && admin && requete.method === 'POST') {
 				debit.tester()
 				return envoyerJson(reponse, 202, {lance: true})

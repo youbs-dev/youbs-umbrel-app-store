@@ -185,3 +185,16 @@ button:disabled { opacity: .5; cursor: default; }
 .sante-volume summary.raid .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .sante-volume summary.raid .info { font-size: 12px; color: var(--discret); }
 .sante-volume .services { margin-top: 0; }
+/* Bandeau d'alertes regroupe */
+.bandeau .corps { flex: 1; min-width: 0; }
+.titre-bandeau { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+button.petit { padding: 2px 10px; font-size: 12px; color: var(--discret); flex: none; }
+.groupe-alertes { border-top: 1px solid var(--bord); padding: 6px 0; }
+.groupe-alertes summary { color: var(--texte); font-size: 14px; flex-wrap: wrap; }
+.groupe-alertes .source { font-weight: 600; }
+.groupe-alertes .resume { color: var(--discret); font-size: 13px; }
+.bandeau li .texte { flex: 1; min-width: 0; }
+.groupe-alertes ul, .alertes-vues ul { margin: 4px 0 2px 18px; }
+.alertes-vues { margin-top: 8px; }
+.alertes-vues summary { font-size: 12px; }
+.alertes-vues li { font-size: 13px; color: var(--discret); }

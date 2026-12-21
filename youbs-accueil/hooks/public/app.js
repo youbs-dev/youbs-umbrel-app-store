@@ -49,6 +49,7 @@ async function choixProfil() {
 // ---------- Tableau de bord ----------
 
 let minuterie = null
+let profilAffiche = null
 
 async function tableau(idProfil) {
 	const profil = await api(`/api/p/${encodeURIComponent(idProfil)}`)
@@ -75,6 +76,7 @@ async function tableau(idProfil) {
 }
 
 async function infrastructure(idProfil) {
+	profilAffiche = idProfil
 	let donnees
 	try {
 		donnees = await api(`/api/p/${encodeURIComponent(idProfil)}/infrastructure`)
@@ -139,15 +141,74 @@ contenu.addEventListener('click', (evenement) => {
 	bouton.setAttribute('aria-expanded', String(!replie))
 })
 
-function bandeau(alertes) {
-	if (!alertes.length)
-		return `<div class="bandeau ok"><span class="point ok"></span><div><strong>Tout va bien</strong>
-			<div class="discret">Aucune alerte sur les serveurs, les services et le réseau.</div></div></div>`
-	const niveau = alertes.some((a) => a.niveau === 'erreur') ? 'erreur' : 'attention'
-	return `<div class="bandeau ${niveau}"><span class="point ${niveau}"></span><div>
-		<strong>${alertes.length} alerte${alertes.length > 1 ? 's' : ''}</strong>
-		<ul>${alertes.map((a) => `<li><span class="point ${a.niveau}"></span>${esc(a.texte)}</li>`).join('')}</ul></div></div>`
+// Resume d'un groupe d'alertes : « 3 services hors ligne · 2 disques à surveiller »
+function resumeAlertes(liste) {
+	const familles = [
+		[/ne répond pas$/, 'service(s) hors ligne'],
+		[/^conteneur /, 'conteneur(s) arrêté(s)'],
+		[/^disque /, 'disque(s) à surveiller'],
+		[/^RAID /, 'RAID à vérifier'],
+	]
+	const comptes = new Map()
+	const autres = []
+	for (const a of liste) {
+		const famille = familles.find(([re]) => re.test(a.detail))?.[1]
+		if (famille) comptes.set(famille, (comptes.get(famille) ?? 0) + 1)
+		else autres.push(a.detail)
+	}
+	return [...[...comptes].map(([famille, n]) => `${n} ${famille}`), ...autres].join(' · ')
 }
+
+const pire = (liste) => (liste.some((a) => a.niveau === 'erreur') ? 'erreur' : 'attention')
+
+// Bandeau d'alertes, regroupe par serveur ou service, chaque groupe repliable.
+// Une alerte « vue » sort du bandeau jusqu'a ce que son texte change.
+function bandeau(alertes) {
+	const actives = alertes.filter((a) => !a.vue)
+	const vuesListe = alertes.filter((a) => a.vue)
+	const pied = vuesListe.length
+		? `<details class="alertes-vues" data-cle="alertes-vues"><summary>${vuesListe.length} alerte(s) déjà vue(s)</summary>
+			<ul>${vuesListe
+				.map((a) => `<li><span class="point ${a.niveau}"></span><span class="texte">${esc(a.texte)}</span><button type="button" class="petit" data-revoir="${esc(a.texte)}">Revoir</button></li>`)
+				.join('')}</ul></details>`
+		: ''
+	if (!actives.length)
+		return `<div class="bandeau ok"><span class="point ok"></span><div class="corps"><strong>Tout va bien</strong>
+			<div class="discret">${vuesListe.length ? 'Aucune nouvelle alerte.' : 'Aucune alerte sur les serveurs, les services et le réseau.'}</div>${pied}</div></div>`
+	const groupes = new Map()
+	for (const a of actives) {
+		if (!groupes.has(a.source)) groupes.set(a.source, [])
+		groupes.get(a.source).push(a)
+	}
+	const blocs = [...groupes]
+		.map(
+			([source, liste]) => `<details class="groupe-alertes" data-cle="alertes-${esc(source)}">
+				<summary><span class="point ${pire(liste)}"></span><span class="source">${esc(source)}</span><span class="resume">${esc(resumeAlertes(liste))}</span></summary>
+				<ul>${liste
+					.map((a) => `<li><span class="point ${a.niveau}"></span><span class="texte">${esc(a.detail)}</span><button type="button" class="petit" data-vu="${esc(a.texte)}">Vu</button></li>`)
+					.join('')}</ul></details>`,
+		)
+		.join('')
+	return `<div class="bandeau ${pire(actives)}"><span class="point ${pire(actives)}"></span><div class="corps">
+		<div class="titre-bandeau"><strong>${actives.length} alerte${actives.length > 1 ? 's' : ''}</strong>
+			<button type="button" class="petit" data-tout-vu>Tout marquer vu</button></div>
+		${blocs}${pied}</div></div>`
+}
+
+contenu.addEventListener('click', async (evenement) => {
+	const bouton = evenement.target.closest('button[data-vu], button[data-revoir], button[data-tout-vu]')
+	if (!bouton || !profilAffiche) return
+	bouton.disabled = true
+	const action = bouton.hasAttribute('data-revoir') ? 'revoir' : 'vues'
+	const corps = bouton.hasAttribute('data-tout-vu') ? {tout: true} : {texte: bouton.dataset.vu ?? bouton.dataset.revoir}
+	await api(`/api/p/${encodeURIComponent(profilAffiche)}/alertes/${action}`, {
+		method: 'POST',
+		headers: {'content-type': 'application/json'},
+		body: JSON.stringify(corps),
+	}).catch(() => {})
+	clearTimeout(minuterie)
+	infrastructure(profilAffiche)
+})
 
 function entete(c, sous) {
 	const lien = lienSur(c.lien)
@@ -227,7 +288,6 @@ function carteServeur(c, historique) {
 			lignes.push(
 				`<details data-cle="ha-piles"><summary>${m.piles_faibles.length} pile(s) faible(s)</summary><ul class="liste">${m.piles_faibles.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`,
 			)
-		lignes.push(`<div class="discret" style="font-size:13px">${nb(m.indisponibles)} entité(s) indisponible(s)</div>`)
 		if (m.info) lignes.push(`<div class="discret" style="font-size:12px">${esc(m.info)}</div>`)
 		ha = lignes.join('')
 	}
@@ -248,7 +308,8 @@ function ligneDisque(d, enfant) {
 		.filter(Boolean)
 		.join(' · ')
 	const probleme = d.problemes?.length ? `<div class="probleme">${esc(d.problemes.join(', '))}</div>` : ''
-	return `<li${enfant ? ' class="enfant"' : ''}><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.peripherique)}">${esc(d.modele)}${probleme}</span><span class="info">${detail}</span></li>`
+	const nom = d.baie != null ? `Baie ${esc(d.baie)} · ${esc(d.modele)}` : esc(d.modele)
+	return `<li${enfant ? ' class="enfant"' : ''}><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.modele_complet ?? d.modele)} (${esc(d.peripherique)})">${nom}${probleme}</span><span class="info">${detail}</span></li>`
 }
 
 // Ligne d'un RAID suivie de ses disques en sous-groupe.
