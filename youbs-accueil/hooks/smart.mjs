@@ -5,7 +5,7 @@
 // HTTP l'etat SMART, le contenu de /proc/mdstat (RAID) et la consommation du processeur.
 import {execFile} from 'node:child_process'
 import {createServer} from 'node:http'
-import {existsSync, readFileSync, realpathSync, renameSync, statfsSync, writeFileSync} from 'node:fs'
+import {existsSync, readdirSync, readFileSync, realpathSync, renameSync, statfsSync, writeFileSync} from 'node:fs'
 
 const DONNEES = process.env.DATA_DIR ?? '/data'
 const PERIODE_MS = Number(process.env.SMART_PERIODE_MS ?? 30 * 60_000)
@@ -58,6 +58,50 @@ function resumer(r, peripherique) {
 	}
 }
 
+// Memoire eMMC (disque systeme du NAS ZimaOS) : smartctl ne la lit pas, mais le noyau publie
+// son usure estimee (life_time, par tranches de 10 %) et son etat de fin de vie (pre_eol_info).
+const BLOCS = process.env.SYS_BLOCK ?? '/sys/block'
+function lireEmmc() {
+	const disques = []
+	let noms = []
+	try {
+		noms = readdirSync(BLOCS).filter((n) => /^mmcblk\d+$/.test(n))
+	} catch {}
+	for (const nom of noms) {
+		const lireSys = (f) => {
+			try {
+				return readFileSync(`${BLOCS}/${nom}/device/${f}`, 'utf8').trim()
+			} catch {
+				return null
+			}
+		}
+		if (lireSys('type') !== 'MMC') continue
+		const usures = (lireSys('life_time') ?? '').split(/\s+/).map((v) => parseInt(v, 16)).filter((v) => v >= 1 && v <= 11)
+		const usure = usures.length ? Math.min(100, Math.max(...usures) * 10) : null
+		const eol = parseInt(lireSys('pre_eol_info') ?? '', 16)
+		const problemes = []
+		if (eol === 2) problemes.push('réserve de blocs presque épuisée (80 %)')
+		if (eol === 3) problemes.push('réserve de blocs épuisée, remplacement urgent')
+		if (usure >= 90) problemes.push(`usure à ${usure} %`)
+		let taille = 0
+		try {
+			taille = Number(readFileSync(`${BLOCS}/${nom}/size`, 'utf8')) * 512
+		} catch {}
+		disques.push({
+			peripherique: `/dev/${nom}`,
+			modele: ['eMMC', lireSys('name'), taille && `(${Math.round(taille / 1e9)} Go)`].filter(Boolean).join(' '),
+			type: 'eMMC',
+			etat: eol === 3 ? 'erreur' : problemes.length ? 'attention' : usures.length || eol === 1 ? 'ok' : 'inconnu',
+			temperature: null,
+			heures: null,
+			usure_pct: usure,
+			systeme: true,
+			problemes,
+		})
+	}
+	return disques
+}
+
 async function lire() {
 	const scan = await smartctl(['--scan-open'])
 	const disques = []
@@ -70,6 +114,7 @@ async function lire() {
 		}
 		disques.push(resumer(r, peripherique))
 	}
+	disques.push(...lireEmmc())
 	writeFileSync(`${DONNEES}/smart.json.tmp`, JSON.stringify({t: Date.now(), disques}))
 	renameSync(`${DONNEES}/smart.json.tmp`, `${DONNEES}/smart.json`)
 	console.log(`SMART : ${disques.length} disque(s) lu(s)`)
