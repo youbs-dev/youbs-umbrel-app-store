@@ -181,7 +181,7 @@ function carteServeur(c, historique, liens) {
 
 	const disques = (m.disques ?? [])
 		.map(
-			(d) => `<div class="disque"><div class="ligne"><span>${esc(d.nom)}</span><span>${nb(d.pct)} % de ${nb(d.total_go >= 1000 ? d.total_go / 1000 : d.total_go, d.total_go >= 1000 ? 1 : 0)} ${d.total_go >= 1000 ? 'To' : 'Go'}</span></div>
+			(d) => `<div class="disque"><div class="ligne"><span title="${esc(d.chemin ?? d.nom)}">${esc(d.nom)}${d.externe ? ' <em class="etiquette">externe</em>' : ''}</span><span>${nb(d.pct)} % de ${nb(d.total_go >= 1000 ? d.total_go / 1000 : d.total_go, d.total_go >= 1000 ? 1 : 0)} ${d.total_go >= 1000 ? 'To' : 'Go'}</span></div>
 			<div class="barre ${d.pct >= 85 ? 'attention' : ''}"><span style="width:${Math.min(100, d.pct).toFixed(1)}%"></span></div></div>`,
 		)
 		.join('')

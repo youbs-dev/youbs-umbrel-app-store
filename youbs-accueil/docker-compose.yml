@@ -27,9 +27,10 @@ services:
     volumes:
       - ${APP_DATA_DIR}/hooks:/app:ro
       - ${APP_DATA_DIR}/data:/data
-      # Compteur Intel RAPL. Docker masque ce dossier a son emplacement normal
-      # dans les conteneurs, d'ou le montage ailleurs que dans /sys.
-      - /sys/devices/virtual/powercap/intel-rapl:/host/rapl:ro
+      # Racine de l'hote en lecture seule, pour lister tous les disques (externes compris)
+      # et lire leur espace libre. rslave : un disque branche plus tard apparait aussi.
+      # Sert aussi au compteur Intel RAPL, que Docker masque dans le /sys du conteneur.
+      - /:/host:ro,rslave
     read_only: true
     tmpfs:
       - /tmp

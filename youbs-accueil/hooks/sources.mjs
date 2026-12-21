@@ -1,12 +1,15 @@
 // Lecture de l'etat de chaque source. Chaque fonction renvoie une carte :
 // {etat: 'ok' | 'attention' | 'erreur', mesures: {...}, alertes: [{niveau, texte}], ...}
 // Une source injoignable renvoie une carte en erreur au lieu de lever une exception.
-import {readFileSync, readdirSync, statfsSync} from 'node:fs'
+import {readFileSync, readdirSync, realpathSync, statfsSync} from 'node:fs'
 
 const HWMON = process.env.HWMON_DIR ?? '/sys/class/hwmon'
-const RAPL = process.env.RAPL_DIR ?? '/host/rapl/intel-rapl:0'
 const PROC = process.env.PROC_DIR ?? '/proc'
 const DONNEES = process.env.DATA_DIR ?? '/data'
+// Racine de l'hote montee en lecture seule : sert seulement a lister les disques et
+// a lire leur espace libre (statfs). Aucun fichier de l'hote n'est lu.
+const HOTE = process.env.HOST_ROOT ?? '/host'
+const RAPL = process.env.RAPL_DIR ?? `${HOTE}/sys/devices/virtual/powercap/intel-rapl/intel-rapl:0`
 const DELAI_MS = 8000
 
 const lire = (chemin) => readFileSync(chemin, 'utf8').trim()
@@ -78,6 +81,44 @@ function tempsCpu() {
 
 const energie = () => ({uj: Number(lire(`${RAPL}/energy_uj`)), ms: performance.now()})
 
+// Repli sans acces a l'hote : le disque du dossier de donnees, qui est celui des apps.
+function disqueDonnees() {
+	const d = statfsSync(DONNEES)
+	const total = d.blocks * d.bsize
+	return [{nom: 'Disque des apps', pct: 100 * (1 - (d.bavail * d.bsize) / total), total_go: total / 1e9}]
+}
+
+// Tous les disques physiques montes sur l'hote, externes compris (USB), un par partition.
+function disquesHote() {
+	const montages = lire(`${HOTE}/proc/1/mounts`).split('\n').map((l) => l.split(' '))
+	const vus = new Map()
+	for (const [peripherique, point] of montages) {
+		if (!/^\/dev\/(sd|nvme|mmcblk|hd|vd|md|mapper\/)/.test(peripherique)) continue
+		const chemin = point.replace(/\\040/g, ' ')
+		if (/^\/boot/.test(chemin)) continue
+		// Une meme partition est souvent montee a plusieurs endroits : on garde le chemin le plus court.
+		if (vus.has(peripherique) && vus.get(peripherique).length <= chemin.length) continue
+		vus.set(peripherique, chemin)
+	}
+	const disques = []
+	for (const [peripherique, chemin] of vus) {
+		const d = statfsSync(`${HOTE}${chemin}`)
+		const total = d.blocks * d.bsize
+		if (total < 1e9) continue
+		const nomPeriph = peripherique.split('/').pop()
+		const externe = Boolean(essayer(() => realpathSync(`${HOTE}/sys/class/block/${nomPeriph}`).includes('/usb')))
+		disques.push({
+			nom: chemin === '/' ? 'Système' : chemin.split('/').pop() || chemin,
+			chemin,
+			externe,
+			pct: 100 * (1 - (d.bavail * d.bsize) / total),
+			total_go: total / 1e9,
+		})
+	}
+	if (!disques.length) throw new Error('aucun disque trouvé')
+	return disques.sort((a, b) => a.externe - b.externe || b.total_go - a.total_go)
+}
+
 let cpuAvant = essayer(tempsCpu)
 let energieAvant = essayer(energie)
 
@@ -111,13 +152,7 @@ export function umbrel(config, s) {
 		mesures.memoire_total_go = memoire.total / 1e9
 	}
 
-	// Le dossier de donnees de l'app est sur le meme disque que toutes les apps d'Umbrel.
-	const disque = essayer(() => statfsSync(DONNEES))
-	if (disque) {
-		const total = disque.blocks * disque.bsize
-		const libre = disque.bavail * disque.bsize
-		mesures.disques = [{nom: 'Disque des apps', pct: 100 * (1 - libre / total), total_go: total / 1e9}]
-	}
+	mesures.disques = essayer(disquesHote) ?? essayer(disqueDonnees) ?? []
 
 	const uptime = essayer(() => Number(lire(`${PROC}/uptime`).split(' ')[0]))
 	if (uptime != null) mesures.uptime_s = uptime
@@ -148,7 +183,7 @@ export async function zimaos(config, s) {
 			memoire_total_go: mem.total / 1e9,
 			temperature: temperatures.length ? Math.max(...temperatures.map((c) => c.value)) : null,
 			disques: fs
-				.filter((d) => d.size > 5e9)
+				.filter((d) => d.size > 1e9)
 				.map((d) => ({nom: d.mnt_point, pct: d.percent, total_go: d.size / 1e9})),
 		}
 		// Glances donne « 12 days, 4:03:11 » : converti en secondes.

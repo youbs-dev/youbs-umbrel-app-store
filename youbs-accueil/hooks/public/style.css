@@ -168,3 +168,4 @@ button:disabled { opacity: .5; cursor: default; }
 	main { padding: 16px; }
 	.grille { grid-template-columns: 1fr; }
 }
+.etiquette { font-style: normal; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #23314d; color: var(--accent); margin-left: 4px; }
