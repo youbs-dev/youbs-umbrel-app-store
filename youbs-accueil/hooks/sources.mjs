@@ -37,7 +37,11 @@ function carte(donnees) {
 			? 'attention'
 			: 'ok'
 	// Apres le calcul des alertes, qui parcourt toute la sante des disques
-	if (donnees.mesures?.disques?.length) rattacherSante(donnees.mesures)
+	if (donnees.mesures?.disques?.length) {
+		// Le disque systeme toujours en premier, puis les autres dans leur ordre (internes, puis externes)
+		donnees.mesures.disques.sort((a, b) => (b.nom === 'Système') - (a.nom === 'Système'))
+		rattacherSante(donnees.mesures)
+	}
 	return {etat, maj: Date.now(), ...donnees, alertes}
 }
 
