@@ -9,7 +9,6 @@ const DONNEES = process.env.DATA_DIR ?? '/data'
 // Racine de l'hote montee en lecture seule : sert seulement a lister les disques et
 // a lire leur espace libre (statfs). Aucun fichier de l'hote n'est lu.
 const HOTE = process.env.HOST_ROOT ?? '/host'
-const RAPL = process.env.RAPL_DIR ?? `${HOTE}/sys/devices/virtual/powercap/intel-rapl/intel-rapl:0`
 const DELAI_MS = 8000
 
 const lire = (chemin) => readFileSync(chemin, 'utf8').trim()
@@ -79,7 +78,6 @@ function tempsCpu() {
 	return {inactif, total: inactif + user + nice + system + irq + softirq + steal}
 }
 
-const energie = () => ({uj: Number(lire(`${RAPL}/energy_uj`)), ms: performance.now()})
 
 // Repli sans acces a l'hote : le disque du dossier de donnees, qui est celui des apps.
 function disqueDonnees() {
@@ -120,7 +118,6 @@ function disquesHote() {
 }
 
 let cpuAvant = essayer(tempsCpu)
-let energieAvant = essayer(energie)
 
 export function umbrel(config, s) {
 	const nom = config.nom ?? 'Umbrel'
@@ -131,13 +128,9 @@ export function umbrel(config, s) {
 		mesures.cpu = 100 * (1 - (cpuApres.inactif - cpuAvant.inactif) / (cpuApres.total - cpuAvant.total))
 	cpuAvant = cpuApres
 
-	const energieApres = essayer(energie)
-	if (energieAvant && energieApres) {
-		let ecart = energieApres.uj - energieAvant.uj
-		if (ecart < 0) ecart += Number(essayer(() => lire(`${RAPL}/max_energy_range_uj`)) ?? 0)
-		mesures.watts = ecart / 1000 / (energieApres.ms - energieAvant.ms)
-	}
-	energieAvant = energieApres
+	// Le compteur RAPL n'est lisible que par root : c'est le service smart qui le lit.
+	const puissance = essayer(() => JSON.parse(lire(`${DONNEES}/puissance.json`)))
+	if (puissance && Date.now() - puissance.t < 60_000) mesures.watts = puissance.watts
 
 	mesures.temperature = essayer(temperatureLocale)
 

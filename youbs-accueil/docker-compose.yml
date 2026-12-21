@@ -14,9 +14,9 @@ services:
     image: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
     restart: unless-stopped
     init: true
-    # Root : le compteur d'energie energy_uj du processeur n'est lisible que par root.
-    # Le conteneur n'a aucun autre droit et n'ecrit que dans son dossier de donnees.
-    user: "0:0"
+    # Utilisateur umbrel : les fichiers de data (dont config.yaml) restent modifiables
+    # depuis l'app Fichiers. Ce qui demande root (SMART, compteur RAPL) est dans le service smart.
+    user: "1000:1000"
     command: ["node", "/app/serveur.mjs"]
     environment:
       TZ: Europe/Paris
@@ -29,26 +29,23 @@ services:
       - ${APP_DATA_DIR}/data:/data
       # Racine de l'hote en lecture seule, pour lister tous les disques (externes compris)
       # et lire leur espace libre. rslave : un disque branche plus tard apparait aussi.
-      # Sert aussi au compteur Intel RAPL, que Docker masque dans le /sys du conteneur.
       - /:/host:ro,rslave
     read_only: true
     tmpfs:
       - /tmp
     cap_drop: [ALL]
-    # Le dossier data appartient a l'utilisateur umbrel (1000) : sans ces deux droits,
-    # root ne peut pas y ecrire (cap_drop ALL), ni rendre config.yaml modifiable depuis Fichiers.
-    cap_add: [DAC_OVERRIDE, CHOWN]
     security_opt: ["no-new-privileges:true"]
 
-  # Lecture SMART des disques. Seul conteneur de l'app avec acces aux disques :
+  # Lecture SMART des disques et du compteur d'energie RAPL. Seul conteneur de l'app en root :
   # smartctl doit lire les peripheriques bruts, ce qui demande le mode privilegie.
-  # Il n'ouvre aucun port et n'ecrit que smart.json dans le dossier de donnees.
+  # Au demarrage, il donne le dossier data a l'utilisateur umbrel (1000), pour le serveur.
+  # Il n'ouvre aucun port et n'ecrit que smart.json et puissance.json.
   smart:
     image: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
     restart: unless-stopped
     init: true
     privileged: true
-    command: ["sh", "-c", "apk add --no-cache smartmontools >/dev/null && exec node /app/smart.mjs"]
+    command: ["sh", "-c", "chown 1000:1000 /data; apk add --no-cache smartmontools >/dev/null; exec node /app/smart.mjs"]
     environment:
       DATA_DIR: /data
     volumes:

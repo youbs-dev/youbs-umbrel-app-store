@@ -2,7 +2,7 @@
 // Ce dossier hooks/ est recopie par Umbrel a chaque mise a jour (contrairement a data/) :
 // tout le code de l'app est donc ici. Umbrel ne l'execute pas, c'est le conteneur qui le lance.
 import {createServer} from 'node:http'
-import {chownSync, copyFileSync, existsSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs'
+import {copyFileSync, existsSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs'
 import {extname, join, normalize} from 'node:path'
 import {load} from './js-yaml.mjs'
 import * as sources from './sources.mjs'
@@ -17,22 +17,30 @@ const FICHIER_HISTORIQUE = `${DONNEES}/historique.json`
 
 // ---------- Configuration, relue a chaud ----------
 
-if (!existsSync(FICHIER_CONFIG)) {
-	copyFileSync(join(ICI, 'config-defaut.yaml'), FICHIER_CONFIG)
-	// Meme proprietaire que le dossier data, pour pouvoir modifier le fichier depuis l'app Fichiers.
+// Ecrit la configuration de depart si elle manque. Sans droit d'ecriture (dossier pas encore
+// prepare par le service smart), l'app demarre quand meme avec la config par defaut et reessaie.
+function ecrireConfigDepart() {
+	if (existsSync(FICHIER_CONFIG)) return true
 	try {
-		const {uid, gid} = statSync(DONNEES)
-		chownSync(FICHIER_CONFIG, uid, gid)
+		copyFileSync(join(ICI, 'config-defaut.yaml'), FICHIER_CONFIG)
+		console.log(`Configuration de départ écrite dans ${FICHIER_CONFIG}`)
+		return true
 	} catch (erreur) {
-		console.error(`config.yaml : propriétaire non modifié (${erreur.message})`)
+		console.error(`config.yaml non écrit (${erreur.message}) : configuration par défaut utilisée`)
+		return false
 	}
-	console.log(`Configuration de départ écrite dans ${FICHIER_CONFIG}`)
 }
+ecrireConfigDepart()
 
 let config = {}
 let configDate = 0
 let configErreur = null
 function chargerConfig() {
+	if (!ecrireConfigDepart()) {
+		if (!configDate) config = load(readFileSync(join(ICI, 'config-defaut.yaml'), 'utf8'))
+		configErreur = 'config.yaml ne peut pas être écrit dans le dossier data (voir le journal de l\'app)'
+		return
+	}
 	try {
 		const date = statSync(FICHIER_CONFIG).mtimeMs
 		if (date === configDate) return
