@@ -27,7 +27,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | UniFi Network | `youbs-unifi` | 10.6.109.2 |
 | Pingvin Share X | `youbs-pingvin-share-x` | 2.1.1 |
 | File Browser (partage) | `youbs-filebrowser` | 2.63.23 |
-| Overlook | `youbs-overlook` | 0.8.1 |
+| Overlook | `youbs-overlook` | 0.8.1.1 |
 | HolyArrs | `youbs-holyarrs` | 1.3.27 |
 | Valet | `youbs-valet` | 0.9.0 |
 | Bield | `youbs-bield` | 0.8.1 |
