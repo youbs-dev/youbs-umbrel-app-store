@@ -4,7 +4,7 @@ name: Accueil
 tagline: La page d'accueil de la maison, une page par profil
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.6"
+version: "0.1.7"
 port: 8504
 description: >-
   Accueil est la page d'accueil de la maison : chacun choisit son profil à l'ouverture, sans mot de passe,
@@ -36,7 +36,8 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Santé des disques : chaque RAID (boîtier Orico, RAID logiciel) regroupe en dessous les disques qui le composent.
+  NAS ZimaOS : remplissage de tous les disques (système, RAID, externes) lu par le conteneur SMART du NAS,
+  avec la racine du NAS montée en lecture seule.
 dependencies: []
 path: ""
 defaultUsername: ""

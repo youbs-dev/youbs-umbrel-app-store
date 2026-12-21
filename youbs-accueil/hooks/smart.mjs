@@ -5,7 +5,7 @@
 // HTTP l'etat SMART, le contenu de /proc/mdstat (RAID) et la consommation du processeur.
 import {execFile} from 'node:child_process'
 import {createServer} from 'node:http'
-import {existsSync, readFileSync, renameSync, writeFileSync} from 'node:fs'
+import {existsSync, readFileSync, realpathSync, renameSync, statfsSync, writeFileSync} from 'node:fs'
 
 const DONNEES = process.env.DATA_DIR ?? '/data'
 const PERIODE_MS = Number(process.env.SMART_PERIODE_MS ?? 30 * 60_000)
@@ -100,6 +100,44 @@ function puissance() {
 puissance()
 setInterval(() => avant !== false && puissance(), 15_000)
 
+// Disques montes sur la machine et leur remplissage, si la racine de l'hote est montee sur /host
+// (meme methode que le serveur d'Accueil sur Umbrel). Sert pour le NAS.
+const HOTE = process.env.HOST_ROOT ?? '/host'
+function disquesMontes() {
+	if (!existsSync(`${HOTE}/proc/1/mounts`)) return null
+	const vus = new Map()
+	for (const ligne of readFileSync(`${HOTE}/proc/1/mounts`, 'utf8').split('\n')) {
+		const [peripherique, point] = ligne.split(' ')
+		if (!/^\/dev\/(sd|nvme|mmcblk|hd|vd|md|mapper\/)/.test(peripherique ?? '')) continue
+		const chemin = point.replace(/\\040/g, ' ')
+		if (/^\/boot/.test(chemin)) continue
+		if (vus.has(peripherique) && vus.get(peripherique).length <= chemin.length) continue
+		vus.set(peripherique, chemin)
+	}
+	const disques = []
+	for (const [peripherique, chemin] of vus) {
+		try {
+			const d = statfsSync(`${HOTE}${chemin}`)
+			const total = d.blocks * d.bsize
+			if (total < 1e9) continue
+			const nom = peripherique.split('/').pop()
+			let externe = false
+			try {
+				externe = realpathSync(`${HOTE}/sys/class/block/${nom}`).includes('/usb')
+			} catch {}
+			disques.push({
+				nom: chemin === '/' ? 'Système' : chemin.split('/').pop() || chemin,
+				chemin,
+				peripherique,
+				externe,
+				pct: 100 * (1 - (d.bavail * d.bsize) / total),
+				total_go: total / 1e9,
+			})
+		} catch {}
+	}
+	return disques.sort((a, b) => a.externe - b.externe || b.total_go - a.total_go)
+}
+
 const PORT = Number(process.env.SMART_PORT ?? 0)
 if (PORT) {
 	const lireJson = (fichier) => {
@@ -122,6 +160,13 @@ if (PORT) {
 				disques: smart?.disques ?? null,
 				mdstat: existsSync('/proc/mdstat') ? readFileSync('/proc/mdstat', 'utf8') : null,
 				puissance: lireJson('puissance.json'),
+				montages: (() => {
+					try {
+						return disquesMontes()
+					} catch {
+						return null
+					}
+				})(),
 			}),
 		)
 	}).listen(PORT, () => console.log(`État SMART publié sur le port ${PORT}`))

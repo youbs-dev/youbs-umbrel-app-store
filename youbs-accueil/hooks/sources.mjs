@@ -355,6 +355,8 @@ export async function zimaos(config, s) {
 			mesures.sante = groupe.disques
 			mesures.raid = groupe.raid?.length ? groupe.raid : null
 			if (serviceSmart.puissance && Date.now() - serviceSmart.puissance.t < 60_000) mesures.watts = serviceSmart.puissance.watts
+			// Remplissage des disques vu depuis la machine elle-meme, plus fiable que Glances en conteneur
+			if (serviceSmart.montages?.length) mesures.disques = serviceSmart.montages
 			if (!serviceSmart.disques) mesures.sante_info = 'Lecture SMART pas encore disponible'
 		} else {
 			const sante = santeGlances(raid, smart)
