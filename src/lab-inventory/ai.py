@@ -13,7 +13,7 @@ PROMPT = """Tu reçois une ou plusieurs photos d'un même composant électroniqu
    sur le site du fabricant) et la page produit du fabricant.
 3. Réponds UNIQUEMENT avec un objet JSON (sans texte autour) de la forme :
 {
-  "name": "nom court lisible, ex. 'Régulateur de tension 5V'",
+  "name": "nom court, voir les règles de nommage ci-dessous",
   "part_number": "référence exacte, ex. 'LM7805CT'",
   "manufacturer": "fabricant",
   "category": "une catégorie parmi : __CATEGORIES__",
@@ -26,6 +26,12 @@ PROMPT = """Tu reçois une ou plusieurs photos d'un même composant électroniqu
   "notes": "doutes éventuels, marquages illisibles, alternatives possibles"
 }
 Les specs doivent contenir 3 à 8 caractéristiques clés (tension, courant, valeur, tolérance, brochage...).
+Forme du nom : « Type Modèle (précision) », 50 caractères au plus, sans marquage incertain ni phrase.
+Nomme l'objet entier de la photo, pas la puce montée dessus, et emploie toujours le même mot pour un même type :
+« Carte » (Arduino, ESP32, Raspberry Pi...), « Module », « Shield », « Module relais N voie(s) », « Écran »,
+« Capteur de... », « Porte-piles N x 18650 », « Adaptateur », et pour un composant seul son type (Résistance, Régulateur...).
+Exemples : « Carte Arduino Nano (ATmega328P, clone) », « Module relais 2 voies 5 V (JQC-3FF-S-Z) »,
+« Porte-piles 2 x 18650 (cosses à souder) », « Régulateur LM7805 (5 V, TO-220) ».
 Choisis la catégorie selon la fonction principale de l'objet photographié, uniquement dans la liste ci-dessus :
 - carte ou module programmable à microcontrôleur (Arduino, ESP32, ESP8266/ESP-01, Raspberry Pi Pico, Teensy, STM32,
   M5Stack...) ou microcontrôleur seul : « Microcontrôleur », même s'il s'agit d'une carte ou d'un « module » ;
