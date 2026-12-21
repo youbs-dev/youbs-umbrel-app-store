@@ -29,6 +29,8 @@ import yaml
 import jmb39x
 
 CONF_DIR = "/opt/psmqtt/conf"
+# Etat du boitier en JSON, lu aussi par l'app Accueil (data/etat/orico.json)
+ETAT_FICHIER = "/opt/psmqtt/etat/orico.json"
 FLAG = os.path.join(CONF_DIR, "autoriser-jmb39x")
 PERIODE = int(os.environ.get("PERIODE_SEC", "600"))
 TYPE_JMB = os.environ.get("TYPE_JMB", "jmb39x")
@@ -209,6 +211,26 @@ def nettoyer_anciens(client, conf, disques):
         client.publish(f"{conf['prefixe']}raid/{t}", "", retain=True)
 
 
+def ecrire_etat(disques, raids):
+    """Ecrit l'etat du boitier dans un fichier JSON lisible par les autres apps (Accueil)."""
+    r = raids.get(0)
+    etat = {
+        "t": int(time.time() * 1000),
+        "raid": {k: r[k] for k in ("nom", "etat", "etat_code", "niveau", "nb_disques", "disques")} if r else None,
+        "raid_normal": bool(r) and r["etat_code"] == jmb39x.ETAT_NORMAL,
+        "disques": [dict(d, port=n + 1) for n, d in sorted(disques.items())],
+    }
+    try:
+        os.makedirs(os.path.dirname(ETAT_FICHIER), exist_ok=True)
+        tmp = ETAT_FICHIER + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(etat, f, ensure_ascii=False)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, ETAT_FICHIER)
+    except OSError as e:
+        log(f"etat non ecrit dans {ETAT_FICHIER} : {e}")
+
+
 def connecter(conf):
     try:
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="psmqtt-umbrel-raid")
@@ -246,6 +268,7 @@ def cycle():
             log(f"disque {n + 1} : {d}")
     if not disques and not raids:
         return
+    ecrire_etat(disques, raids)
     conf = lire_conf()
     client = connecter(conf)
     try:

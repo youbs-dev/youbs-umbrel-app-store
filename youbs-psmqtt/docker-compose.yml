@@ -46,3 +46,5 @@ services:
       - ${APP_DATA_DIR}/data/conf:/opt/psmqtt/conf:ro
       # smart_raid.py et jmb39x.py, copies par hooks/pre-start
       - ${APP_DATA_DIR}/data/scripts:/opt/psmqtt/scripts:ro
+      # Etat du boitier en JSON (orico.json), lu par l'app Accueil
+      - ${APP_DATA_DIR}/data/etat:/opt/psmqtt/etat

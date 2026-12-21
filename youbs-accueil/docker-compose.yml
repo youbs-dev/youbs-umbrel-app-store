@@ -21,6 +21,8 @@ services:
     environment:
       TZ: Europe/Paris
       DATA_DIR: /data
+      # Etat du boitier RAID Orico, ecrit par l'app PSMQTT (via la racine de l'hote montee sur /host)
+      ORICO_ETAT: /host${UMBREL_ROOT}/app-data/youbs-psmqtt/data/etat/orico.json
     extra_hosts:
       # Pour joindre Pi-hole, qui tourne sur le reseau de l'hote
       - "host.docker.internal:host-gateway"

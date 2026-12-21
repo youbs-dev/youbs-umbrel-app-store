@@ -183,6 +183,47 @@ export function lireMdstat(texte) {
 	}))
 }
 
+// Boitier RAID USB Orico : sa puce ne laisse voir a Linux qu'un disque virtuel. L'etat reel
+// (RAID et SMART de chaque disque) est lu par l'app PSMQTT, seule autorisee a parler a la puce,
+// qui l'ecrit dans un fichier JSON lu ici.
+const ORICO = process.env.ORICO_ETAT ?? `${HOTE}/home/umbrel/umbrel/app-data/youbs-psmqtt/data/etat/orico.json`
+const VOLUME_VIRTUEL = /H\/W RAID|USB3\.0 DISK/i
+
+function boitierOrico() {
+	const etat = essayer(() => JSON.parse(lire(ORICO)))
+	if (!etat) return null
+	const ancien = Date.now() - etat.t > 45 * 60_000
+	const disques = (etat.disques ?? []).map((d) => {
+		const problemes = []
+		if (d.sante !== 'OK') problemes.push('SMART signale une défaillance')
+		if (d.realloues > 0) problemes.push(`${d.realloues} secteur(s) réalloué(s)`)
+		if (d.en_attente > 0) problemes.push(`${d.en_attente} secteur(s) en attente`)
+		if (d.non_corrigibles > 0) problemes.push(`${d.non_corrigibles} secteur(s) illisible(s)`)
+		return {
+			peripherique: `Orico, baie ${d.port}`,
+			modele: `${d.modele ?? 'Disque'} (Orico ${d.port})`,
+			type: 'HDD',
+			etat: d.sante !== 'OK' ? 'erreur' : problemes.length ? 'attention' : 'ok',
+			temperature: d.temperature,
+			heures: d.heures,
+			problemes,
+		}
+	})
+	const r = etat.raid
+	const raid = {
+		nom: r?.nom ? `Orico ${r.nom}` : 'Orico',
+		niveau: r?.niveau ?? null,
+		prevus: r?.nb_disques ?? null,
+		presents: r?.disques?.length ?? null,
+		carte: r?.etat ?? 'Introuvable',
+		membres: (r?.disques ?? []).map((n) => `baie ${n}`),
+		membres_hs: [],
+		etat: !r ? 'erreur' : etat.raid_normal ? 'ok' : /reconstruction|extension|sauvegarde/i.test(r.etat) ? 'attention' : 'erreur',
+	}
+	if (raid.etat === 'attention') raid.reconstruction = {type: r.etat, pct: null}
+	return {disques, raid, info: ancien ? 'Boîtier Orico : dernière lecture il y a plus de 45 min' : null}
+}
+
 function santeLocale() {
 	const resultat = {disques: null, raid: null, info: null}
 	const smart = essayer(() => JSON.parse(lire(`${DONNEES}/smart.json`)))
@@ -192,6 +233,13 @@ function santeLocale() {
 	} else resultat.info = 'Lecture SMART pas encore disponible'
 	const mdstat = essayer(() => lire(`${HOTE}/proc/mdstat`))
 	if (mdstat) resultat.raid = lireMdstat(mdstat)
+	const orico = boitierOrico()
+	if (orico) {
+		// Le disque virtuel du boitier est remplace par ses vrais disques.
+		resultat.disques = [...(resultat.disques ?? []).filter((d) => !VOLUME_VIRTUEL.test(d.modele ?? '')), ...orico.disques]
+		resultat.raid = [...(resultat.raid ?? []), orico.raid]
+		resultat.info = [resultat.info, orico.info].filter(Boolean).join(' · ') || null
+	}
 	return resultat
 }
 
@@ -199,13 +247,13 @@ function alertesSante(nom, mesures) {
 	const alertes = []
 	for (const d of mesures.sante ?? []) {
 		if (d.etat === 'erreur' || d.etat === 'attention')
-			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.modele} (${d.peripherique}) : ${d.problemes.join(', ')}`})
+			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.modele}${d.peripherique?.startsWith('/dev') ? ` (${d.peripherique})` : ''} : ${d.problemes.join(', ')}`})
 	}
 	for (const g of mesures.raid ?? []) {
 		if (g.etat === 'erreur')
-			alertes.push({niveau: 'erreur', texte: `${nom} : RAID ${g.nom} dégradé${g.membres_hs?.length ? ` (${g.membres_hs.join(', ')} en panne)` : ''}`})
+			alertes.push({niveau: 'erreur', texte: `${nom} : RAID ${g.nom} ${/^[A-ZÉ]/.test(g.carte ?? '') ? g.carte.toLowerCase() : 'dégradé'}${g.membres_hs?.length ? ` (${g.membres_hs.join(', ')} en panne)` : ''}`})
 		else if (g.reconstruction)
-			alertes.push({niveau: 'attention', texte: `${nom} : RAID ${g.nom} en reconstruction, ${g.reconstruction.pct} %`})
+			alertes.push({niveau: 'attention', texte: `${nom} : RAID ${g.nom} ${g.reconstruction.type.toLowerCase()}${g.reconstruction.pct != null ? `, ${g.reconstruction.pct} %` : ''}`})
 	}
 	return alertes
 }
