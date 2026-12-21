@@ -35,6 +35,9 @@ services:
     tmpfs:
       - /tmp
     cap_drop: [ALL]
+    # Le dossier data appartient a l'utilisateur umbrel (1000) : sans ces deux droits,
+    # root ne peut pas y ecrire (cap_drop ALL), ni rendre config.yaml modifiable depuis Fichiers.
+    cap_add: [DAC_OVERRIDE, CHOWN]
     security_opt: ["no-new-privileges:true"]
 
   # Lecture SMART des disques. Seul conteneur de l'app avec acces aux disques :

@@ -2,7 +2,7 @@
 // Ce dossier hooks/ est recopie par Umbrel a chaque mise a jour (contrairement a data/) :
 // tout le code de l'app est donc ici. Umbrel ne l'execute pas, c'est le conteneur qui le lance.
 import {createServer} from 'node:http'
-import {copyFileSync, existsSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs'
+import {chownSync, copyFileSync, existsSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs'
 import {extname, join, normalize} from 'node:path'
 import {load} from './js-yaml.mjs'
 import * as sources from './sources.mjs'
@@ -19,6 +19,13 @@ const FICHIER_HISTORIQUE = `${DONNEES}/historique.json`
 
 if (!existsSync(FICHIER_CONFIG)) {
 	copyFileSync(join(ICI, 'config-defaut.yaml'), FICHIER_CONFIG)
+	// Meme proprietaire que le dossier data, pour pouvoir modifier le fichier depuis l'app Fichiers.
+	try {
+		const {uid, gid} = statSync(DONNEES)
+		chownSync(FICHIER_CONFIG, uid, gid)
+	} catch (erreur) {
+		console.error(`config.yaml : propriétaire non modifié (${erreur.message})`)
+	}
 	console.log(`Configuration de départ écrite dans ${FICHIER_CONFIG}`)
 }
 
