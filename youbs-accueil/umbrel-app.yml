@@ -1,0 +1,38 @@
+manifestVersion: 1
+id: youbs-accueil
+name: Accueil
+tagline: La page d'accueil de la maison, une page par profil
+icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
+category: developer
+version: "0.1.0"
+port: 8504
+description: >-
+  Accueil est la page d'accueil de la maison : chacun choisit son profil à l'ouverture, sans mot de passe,
+  ou va directement sur sa page (http://umbrel.local:8504/p/<profil>). Le profil administrateur n'apparaît
+  pas sur l'écran de choix : on y accède seulement par son adresse.
+
+
+  Version de test : seule la partie Infrastructure est faite. Elle montre l'état d'Umbrel (lu directement),
+  du NAS ZimaOS (via Glances), de Home Assistant, de Pi-hole, des services suivis par Uptime Kuma, et un
+  test de débit internet toutes les 4 heures (Speedtest CLI d'Ookla, téléchargé au premier test).
+
+
+  Au premier lancement, Accueil écrit sa configuration dans l'app Fichiers > Applications > youbs-accueil >
+  data > config.yaml. Renseignez-y les adresses, le jeton de Home Assistant, le mot de passe de Pi-hole et
+  la clé d'API d'Uptime Kuma. Les modifications sont prises en compte sans redémarrer.
+
+
+  La consommation du processeur vient du compteur Intel RAPL et demande un processeur Intel.
+developer: youbs
+website: https://github.com/youbs-dev/youbs-umbrel-app-store
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accueil
+support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
+gallery: []
+releaseNotes: >-
+  Version de test : choix du profil et partie Infrastructure.
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
