@@ -236,16 +236,29 @@ function santeLocale() {
 	const orico = boitierOrico()
 	if (orico) {
 		// Le disque virtuel du boitier est remplace par ses vrais disques.
-		resultat.disques = [...(resultat.disques ?? []).filter((d) => !VOLUME_VIRTUEL.test(d.modele ?? '')), ...orico.disques]
-		resultat.raid = [...(resultat.raid ?? []), orico.raid]
+		resultat.disques = (resultat.disques ?? []).filter((d) => !VOLUME_VIRTUEL.test(d.modele ?? ''))
+		resultat.raid = [...(resultat.raid ?? []), {...orico.raid, disques: orico.disques}]
 		resultat.info = [resultat.info, orico.info].filter(Boolean).join(' · ') || null
 	}
-	return resultat
+	return grouperRaid(resultat)
+}
+
+// Range sous chaque RAID logiciel les disques SMART qui le composent (sdb1 -> /dev/sdb).
+function grouperRaid(sante) {
+	if (!sante.raid?.length || !sante.disques?.length) return sante
+	const restants = [...sante.disques]
+	for (const g of sante.raid) {
+		if (g.disques) continue
+		const peripheriques = new Set(g.membres.map((m) => `/dev/${m.replace(/\(F\)$/, '').replace(/p?\d+$/, '')}`))
+		g.disques = restants.filter((d) => peripheriques.has(d.peripherique))
+		for (const d of g.disques) restants.splice(restants.indexOf(d), 1)
+	}
+	return {...sante, disques: restants}
 }
 
 function alertesSante(nom, mesures) {
 	const alertes = []
-	for (const d of mesures.sante ?? []) {
+	for (const d of [...(mesures.sante ?? []), ...(mesures.raid ?? []).flatMap((g) => g.disques ?? [])]) {
 		if (d.etat === 'erreur' || d.etat === 'attention')
 			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.modele}${d.peripherique?.startsWith('/dev') ? ` (${d.peripherique})` : ''} : ${d.problemes.join(', ')}`})
 	}
@@ -338,8 +351,9 @@ export async function zimaos(config, s) {
 		// Sante des disques : le conteneur SMART d'Accueil sur le NAS s'il est configure, sinon Glances.
 		const serviceSmart = config.sante ? await json(config.sante.replace(/\/?$/, '/')).catch((e) => ({erreur: e.message})) : null
 		if (serviceSmart && !serviceSmart.erreur) {
-			mesures.sante = serviceSmart.disques
-			mesures.raid = serviceSmart.mdstat ? lireMdstat(serviceSmart.mdstat) : null
+			const groupe = grouperRaid({disques: serviceSmart.disques, raid: serviceSmart.mdstat ? lireMdstat(serviceSmart.mdstat) : null})
+			mesures.sante = groupe.disques
+			mesures.raid = groupe.raid?.length ? groupe.raid : null
 			if (serviceSmart.puissance && Date.now() - serviceSmart.puissance.t < 60_000) mesures.watts = serviceSmart.puissance.watts
 			if (!serviceSmart.disques) mesures.sante_info = 'Lecture SMART pas encore disponible'
 		} else {
