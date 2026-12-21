@@ -204,7 +204,7 @@ function carteServeur(c, historique) {
 	const disques = (m.disques ?? [])
 		.map(
 			(d) => `<div class="disque"><div class="ligne"><span title="${esc(d.chemin ?? d.nom)}">${esc(d.nom)}${d.externe ? ' <em class="etiquette">externe</em>' : ''}</span><span>${nb(d.pct)} % de ${nb(d.total_go >= 1000 ? d.total_go / 1000 : d.total_go, d.total_go >= 1000 ? 1 : 0)} ${d.total_go >= 1000 ? 'To' : 'Go'}</span></div>
-			<div class="barre ${d.pct >= 85 ? 'attention' : ''}"><span style="width:${Math.min(100, d.pct).toFixed(1)}%"></span></div></div>`,
+			<div class="barre ${d.pct >= 85 ? 'attention' : ''}"><span style="width:${Math.min(100, d.pct).toFixed(1)}%"></span></div>${santeVolume(c, d)}</div>`,
 		)
 		.join('')
 
@@ -229,45 +229,69 @@ function carteServeur(c, historique) {
 		${disques}${blocSante(c)}${ha}</section>`
 }
 
+// Une ligne par disque (SMART) ; enfant : disque d'un RAID, en retrait.
+function ligneDisque(d, enfant) {
+	const detail = [
+		d.type && esc(d.type),
+		d.temperature != null && `${nb(d.temperature)} °C`,
+		d.heures != null && `${nb(d.heures / 24 / 365, 1)} an(s)`,
+		d.usure_pct != null && `usure ${nb(d.usure_pct)} %`,
+	]
+		.filter(Boolean)
+		.join(' · ')
+	const probleme = d.problemes?.length ? `<div class="probleme">${esc(d.problemes.join(', '))}</div>` : ''
+	return `<li${enfant ? ' class="enfant"' : ''}><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.peripherique)}">${esc(d.modele)}${probleme}</span><span class="info">${detail}</span></li>`
+}
+
+// Ligne d'un RAID suivie de ses disques en sous-groupe.
+function lignesRaid(g, avecOccupation = true) {
+	const detail = [
+		g.niveau && esc(g.niveau.toUpperCase()),
+		g.prevus != null && `${g.presents}/${g.prevus} disques`,
+		avecOccupation && g.occupation && `${nb(g.occupation.pct)} % de ${g.occupation.total_go >= 1000 ? `${nb(g.occupation.total_go / 1000, 1)} To` : `${nb(g.occupation.total_go)} Go`}`,
+		g.carte && !/^U+$/.test(g.carte) && (/^[U_]+$/.test(g.carte) ? `[${esc(g.carte)}]` : esc(g.carte)),
+		g.reconstruction?.pct != null && `${esc(g.reconstruction.type)} ${nb(g.reconstruction.pct, 1)} %`,
+	]
+		.filter(Boolean)
+		.join(' · ')
+	const nom = avecOccupation ? g.occupation?.nom ?? g.nom : g.nom
+	const enfants = (g.disques ?? []).map((d) => ligneDisque(d, true)).join('')
+	return `<li class="raid"><span class="point ${g.etat}"></span><span class="nom" title="${esc(g.nom)}">RAID ${esc(nom)}</span><span class="info">${detail}</span></li>${enfants}`
+}
+
+const aSurveiller = (x) => x.etat === 'erreur' || x.etat === 'attention'
+
+// Sante des disques qui portent un volume, sous sa barre de remplissage : le disque sur une ligne,
+// ou le RAID avec ses disques en sous-groupe (deplie s'il y a quelque chose a surveiller).
+function santeVolume(c, v) {
+	if (!v.sante) return ''
+	const disques = v.sante.disques.map((d) => `<ul class="services sante-volume">${ligneDisque(d, false)}</ul>`).join('')
+	const raids = v.sante.raid
+		.map((g) => {
+			const ennuis = (g.disques ?? []).filter(aSurveiller).length
+			const ligne = lignesRaid({...g, disques: []}, false).replace(/^<li class="raid">|<\/li>$/g, '')
+			return `<details class="sante-volume" data-cle="raid-${c.cle}-${esc(g.nom)}" ${ennuis || aSurveiller(g) ? 'open' : ''}>
+				<summary class="raid">${ligne}</summary>
+				<ul class="services">${(g.disques ?? []).map((d) => ligneDisque(d, true)).join('')}</ul>
+			</details>`
+		})
+		.join('')
+	return raids + disques
+}
+
+// Disques et RAID qui ne portent aucun volume monte.
 function blocSante(c) {
 	const m = c.mesures ?? {}
 	const disques = m.sante ?? []
 	const raid = m.raid ?? []
+	const rattache = (m.disques ?? []).some((v) => v.sante)
 	if (!disques.length && !raid.length)
 		return m.sante_info ? `<div class="discret" style="font-size:12px">Santé des disques : ${esc(m.sante_info)}</div>` : ''
 	const tousDisques = [...disques, ...raid.flatMap((g) => g.disques ?? [])]
-	const ennuis = [...tousDisques, ...raid].filter((x) => x.etat === 'erreur' || x.etat === 'attention').length
-	const ligneDisque = (d, enfant) => {
-		const detail = [
-			d.type && esc(d.type),
-			d.temperature != null && `${nb(d.temperature)} °C`,
-			d.heures != null && `${nb(d.heures / 24 / 365, 1)} an(s)`,
-			d.usure_pct != null && `usure ${nb(d.usure_pct)} %`,
-		]
-			.filter(Boolean)
-			.join(' · ')
-		const probleme = d.problemes?.length ? `<div class="probleme">${esc(d.problemes.join(', '))}</div>` : ''
-		return `<li${enfant ? ' class="enfant"' : ''}><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.peripherique)}">${esc(d.modele)}${probleme}</span><span class="info">${detail}</span></li>`
-	}
-	const lignesRaid = raid
-		.map((g) => {
-			const detail = [
-				g.niveau && esc(g.niveau.toUpperCase()),
-				g.prevus != null && `${g.presents}/${g.prevus} disques`,
-				g.occupation && `${nb(g.occupation.pct)} % de ${g.occupation.total_go >= 1000 ? `${nb(g.occupation.total_go / 1000, 1)} To` : `${nb(g.occupation.total_go)} Go`}`,
-				g.carte && !/^U+$/.test(g.carte) && (/^[U_]+$/.test(g.carte) ? `[${esc(g.carte)}]` : esc(g.carte)),
-				g.reconstruction?.pct != null && `${esc(g.reconstruction.type)} ${nb(g.reconstruction.pct, 1)} %`,
-			]
-				.filter(Boolean)
-				.join(' · ')
-			const enfants = (g.disques ?? []).map((d) => ligneDisque(d, true)).join('')
-			return `<li class="raid"><span class="point ${g.etat}"></span><span class="nom" title="${esc(g.nom)}">RAID ${esc(g.occupation?.nom ?? g.nom)}</span><span class="info">${detail}</span></li>${enfants}`
-		})
-		.join('')
-	const lignesDisques = disques.map((d) => ligneDisque(d, false)).join('')
+	const ennuis = [...tousDisques, ...raid].filter(aSurveiller).length
 	return `<details data-cle="sante-${c.cle}" ${ennuis ? 'open' : ''}>
-		<summary>Santé des disques <span class="compte">${ennuis ? `<span style="color:var(--attention)">${ennuis} à surveiller</span> · ` : ''}${tousDisques.length} disque(s)${raid.length ? `, ${raid.length} RAID` : ''}</span></summary>
-		<ul class="services">${lignesRaid}${lignesDisques}</ul>
+		<summary>${rattache ? 'Autres disques' : 'Santé des disques'} <span class="compte">${ennuis ? `<span style="color:var(--attention)">${ennuis} à surveiller</span> · ` : ''}${tousDisques.length} disque(s)${raid.length ? `, ${raid.length} RAID` : ''}</span></summary>
+		<ul class="services">${raid.map((g) => lignesRaid(g)).join('')}${disques.map((d) => ligneDisque(d, false)).join('')}</ul>
 		${m.sante_info ? `<div class="discret" style="font-size:12px">${esc(m.sante_info)}</div>` : ''}
 	</details>`
 }

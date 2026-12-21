@@ -4,7 +4,7 @@ name: Accueil
 tagline: La page d'accueil de la maison, une page par profil
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.9"
+version: "0.1.10"
 port: 8504
 description: >-
   Accueil est la page d'accueil de la maison : chacun choisit son profil à l'ouverture, sans mot de passe,
@@ -36,7 +36,7 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Disque système eMMC du NAS ZimaOS dans la santé des disques (usure et fin de vie), RAID du NAS regroupé avec ses disques NVMe et son occupation.
+  La santé des disques est rangée sous chaque volume : le RAID et ses disques sous Storage ou Media, le disque système sous Système. Les disques sans volume restent dans « Autres disques ».
 dependencies: []
 path: ""
 defaultUsername: ""

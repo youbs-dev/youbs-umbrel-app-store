@@ -36,6 +36,8 @@ function carte(donnees) {
 		: alertes.some((a) => a.niveau === 'attention')
 			? 'attention'
 			: 'ok'
+	// Apres le calcul des alertes, qui parcourt toute la sante des disques
+	if (donnees.mesures?.disques?.length) rattacherSante(donnees.mesures)
 	return {etat, maj: Date.now(), ...donnees, alertes}
 }
 
@@ -108,6 +110,7 @@ function disquesHote() {
 		disques.push({
 			nom: chemin === '/' ? 'Système' : chemin.split('/').pop() || chemin,
 			chemin,
+			peripherique,
 			externe,
 			pct: 100 * (1 - (d.bavail * d.bsize) / total),
 			total_go: total / 1e9,
@@ -237,8 +240,9 @@ function santeLocale() {
 	const orico = boitierOrico()
 	if (orico) {
 		// Le disque virtuel du boitier est remplace par ses vrais disques.
-		resultat.disques = (resultat.disques ?? []).filter((d) => !VOLUME_VIRTUEL.test(d.modele ?? ''))
-		resultat.raid = [...(resultat.raid ?? []), {...orico.raid, disques: orico.disques}]
+		const virtuel = (resultat.disques ?? []).find((d) => VOLUME_VIRTUEL.test(d.modele ?? ''))
+		resultat.disques = (resultat.disques ?? []).filter((d) => d !== virtuel)
+		resultat.raid = [...(resultat.raid ?? []), {...orico.raid, peripherique: virtuel?.peripherique ?? null, disques: orico.disques}]
 		resultat.info = [resultat.info, orico.info].filter(Boolean).join(' · ') || null
 	}
 	return grouperRaid(resultat)
@@ -266,6 +270,25 @@ function grouperRaid(sante) {
 		for (const d of g.disques) restants.splice(restants.indexOf(d), 1)
 	}
 	return {...sante, disques: restants}
+}
+
+// Range la sante des disques sous chaque volume monte : le RAID (md0, boitier Orico) ou le disque
+// qui porte la partition. Un disque qui porte plusieurs volumes apparait sous chacun.
+// Ce qui ne porte aucun volume reste dans mesures.sante et mesures.raid.
+function rattacherSante(mesures) {
+	const utilises = new Set()
+	for (const v of mesures.disques) {
+		if (!v.peripherique) continue
+		const nom = v.peripherique.replace(/^\/dev\//, '')
+		const candidats = new Set([v.peripherique, ...peripheriquesMembre(nom)])
+		const raid = (mesures.raid ?? []).filter((g) => `/dev/${g.nom}` === v.peripherique || (g.peripherique && candidats.has(g.peripherique)))
+		const disques = raid.length ? [] : (mesures.sante ?? []).filter((d) => candidats.has(d.peripherique))
+		if (!raid.length && !disques.length) continue
+		v.sante = {raid, disques}
+		for (const x of [...raid, ...disques]) utilises.add(x)
+	}
+	if (mesures.sante) mesures.sante = mesures.sante.filter((d) => !utilises.has(d))
+	if (mesures.raid) mesures.raid = mesures.raid.filter((g) => !utilises.has(g))
 }
 
 // Ajoute au RAID l'occupation du volume monte dessus (/dev/md0 -> Storage).
