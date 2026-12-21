@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# Cles Overlook (ne jamais committer)
+overlook-config/env
