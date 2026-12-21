@@ -240,7 +240,9 @@ function boitierOrico() {
 		if (d.non_corrigibles > 0) problemes.push(`${d.non_corrigibles} secteur(s) illisible(s)`)
 		return {
 			peripherique: `Orico, baie ${d.port}`,
-			modele: `${d.modele ?? 'Disque'} (Orico ${d.port})`,
+			modele: (d.modele ?? 'Disque').replace(/^WDC\s+/, ''),
+			modele_complet: d.modele ?? null,
+			baie: d.port,
 			type: 'HDD',
 			etat: d.sante !== 'OK' ? 'erreur' : problemes.length ? 'attention' : 'ok',
 			temperature: d.temperature,
@@ -250,7 +252,8 @@ function boitierOrico() {
 	})
 	const r = etat.raid
 	const raid = {
-		nom: r?.nom ? `Orico ${r.nom}` : 'Orico',
+		nom: 'Orico',
+		description: r?.nom ?? null,
 		niveau: r?.niveau ?? null,
 		prevus: r?.nb_disques ?? null,
 		presents: r?.disques?.length ?? null,
@@ -338,7 +341,7 @@ function alertesSante(nom, mesures) {
 	const alertes = []
 	for (const d of [...(mesures.sante ?? []), ...(mesures.raid ?? []).flatMap((g) => g.disques ?? [])]) {
 		if (d.etat === 'erreur' || d.etat === 'attention')
-			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.modele}${d.peripherique?.startsWith('/dev') ? ` (${d.peripherique})` : ''} : ${d.problemes.join(', ')}`})
+			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.baie != null ? `Orico baie ${d.baie} (${d.modele})` : `${d.modele}${d.peripherique?.startsWith('/dev') ? ` (${d.peripherique})` : ''}`} : ${d.problemes.join(', ')}`})
 	}
 	for (const g of mesures.raid ?? []) {
 		if (g.etat === 'erreur')
@@ -490,12 +493,13 @@ function systemMonitor(etats) {
 		memoire: trouver((c) => c.unite === '%' && /memory usage|utilisation de la m[ée]moire/i.test(c.nom)),
 		temperature: trouver((c) => c.classe === 'temperature' && /processor|processeur/i.test(c.nom)),
 	}
-	// Disques : « Disk usage /media » (%), « Disk use /media » et « Disk free /media » (Gio)
+	// Disques : « Disk usage /media » (%), « Disk use /media » et « Disk free /media » (Gio) ;
+	// en francais « Utilisation du disque / », « Espace utilisé / » et « Espace libre / »
 	const chemin = (nom) => nom.match(/\s(\/\S*)$/)?.[1] ?? null
 	const parChemin = new Map()
 	for (const c of capteurs) {
 		const ch = chemin(c.nom)
-		if (!ch || !/disk|disque/i.test(c.nom)) continue
+		if (!ch || !/disk|disque|espace/i.test(c.nom)) continue
 		if (!parChemin.has(ch)) parChemin.set(ch, {})
 		const d = parChemin.get(ch)
 		const go = /gib|gio/i.test(c.unite) ? c.valeur * 1.073741824 : /gb|go/i.test(c.unite) ? c.valeur : /tib|tio/i.test(c.unite) ? c.valeur * 1099.511627776 : null
@@ -528,7 +532,6 @@ export async function homeassistant(config) {
 		const majs = etats
 			.filter((e) => e.entity_id.startsWith('update.') && e.state === 'on')
 			.map((e) => e.attributes.friendly_name ?? e.entity_id)
-		const indisponibles = etats.filter((e) => e.state === 'unavailable' && !e.entity_id.startsWith('update.'))
 		const seuilPile = config.pile_faible ?? 20
 		const piles = etats
 			.filter((e) => e.attributes.device_class === 'battery' && Number(e.state) < seuilPile)
@@ -544,7 +547,6 @@ export async function homeassistant(config) {
 			disques: sm.disques,
 			info: sm.trouve ? null : 'Processeur, mémoire et disques : ajouter l\'intégration System Monitor dans Home Assistant',
 			mises_a_jour: majs,
-			indisponibles: indisponibles.length,
 			piles_faibles: piles,
 		}
 		const alertes = []
