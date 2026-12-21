@@ -254,13 +254,14 @@ function blocSante(c) {
 			const detail = [
 				g.niveau && esc(g.niveau.toUpperCase()),
 				g.prevus != null && `${g.presents}/${g.prevus} disques`,
-				g.carte && (/^[U_]+$/.test(g.carte) ? `[${esc(g.carte)}]` : esc(g.carte)),
+				g.occupation && `${nb(g.occupation.pct)} % de ${g.occupation.total_go >= 1000 ? `${nb(g.occupation.total_go / 1000, 1)} To` : `${nb(g.occupation.total_go)} Go`}`,
+				g.carte && !/^U+$/.test(g.carte) && (/^[U_]+$/.test(g.carte) ? `[${esc(g.carte)}]` : esc(g.carte)),
 				g.reconstruction?.pct != null && `${esc(g.reconstruction.type)} ${nb(g.reconstruction.pct, 1)} %`,
 			]
 				.filter(Boolean)
 				.join(' · ')
 			const enfants = (g.disques ?? []).map((d) => ligneDisque(d, true)).join('')
-			return `<li class="raid"><span class="point ${g.etat}"></span><span class="nom">RAID ${esc(g.nom)}</span><span class="info">${detail}</span></li>${enfants}`
+			return `<li class="raid"><span class="point ${g.etat}"></span><span class="nom" title="${esc(g.nom)}">RAID ${esc(g.occupation?.nom ?? g.nom)}</span><span class="info">${detail}</span></li>${enfants}`
 		})
 		.join('')
 	const lignesDisques = disques.map((d) => ligneDisque(d, false)).join('')
