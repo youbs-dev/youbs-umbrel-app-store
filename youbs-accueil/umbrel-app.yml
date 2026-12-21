@@ -4,7 +4,7 @@ name: Accueil
 tagline: La page d'accueil de la maison, une page par profil
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.16"
+version: "0.1.17"
 port: 8504
 description: >-
   Accueil est la page d'accueil de la maison : chacun choisit son profil à l'ouverture, sans mot de passe,
@@ -36,7 +36,7 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Courbes détaillées : au survol ou au toucher, la valeur et l'heure du point ; au clic, minimum, moyenne et maximum sur 6 h avec l'heure du pic. Nouvelles courbes pour la mémoire et la consommation.
+  Nouvelle section Sauvegardes : sauvegarde automatique de Home Assistant (dernière réussie, prochaine), alerte si elle échoue ou date de plus de 48 h.
 dependencies: []
 path: ""
 defaultUsername: ""

@@ -46,6 +46,9 @@ infrastructure:
       memoire: sensor.system_monitor_memory_usage
       temperature: sensor.system_monitor_processor_temperature
     pile_faible: 20
+    # Sauvegardes automatiques (integration Backup) : alerte si la derniere reussie est plus ancienne
+    sauvegardes:
+      alerte_h: 48
 
   # Pi-hole sur Umbrel : le mot de passe est celui affiche par Umbrel pour l'app Pi-hole,
   # ou un mot de passe d'application cree dans Pi-hole.

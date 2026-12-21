@@ -475,6 +475,39 @@ export async function zimaos(config, s) {
 
 // ---------- Home Assistant : API REST ----------
 
+// Sauvegardes automatiques de Home Assistant (integration Backup) : capteurs horodates
+// « derniere reussie », « derniere tentative » et « prochaine », reconnus en anglais ou en francais.
+function sauvegardesHA(etats, config) {
+	const capteurs = etats.filter((e) => /^sensor\.(backup|sauvegarde)/.test(e.entity_id))
+	if (!capteurs.length) return null
+	const date = (re) => {
+		const e = capteurs.find((c) => c.attributes.device_class === 'timestamp' && re.test(`${c.entity_id} ${c.attributes.friendly_name ?? ''}`))
+		const t = e && Date.parse(e.state)
+		return Number.isFinite(t) ? t : null
+	}
+	const reussie = date(/success|r[ée]ussie/i)
+	const tentative = date(/attempt|tentative/i)
+	const prochaine = date(/next|prochaine/i)
+	const etatManager = capteurs.find((c) => /manager|gestionnaire|state|[ée]tat/i.test(c.entity_id) && c.attributes.device_class !== 'timestamp')?.state
+	const limiteH = config.alerte_h ?? 48
+	const ageH = reussie ? (Date.now() - reussie) / 3600_000 : null
+	const echec = tentative && (!reussie || tentative > reussie + 60_000) && etatManager !== 'create_backup' && etatManager !== 'in_progress'
+	let etat = 'ok'
+	let probleme = null
+	if (!reussie) [etat, probleme] = ['erreur', 'aucune sauvegarde réussie']
+	else if (echec) [etat, probleme] = ['erreur', 'la dernière tentative a échoué']
+	else if (ageH > limiteH) [etat, probleme] = ['attention', `dernière sauvegarde il y a plus de ${limiteH} h`]
+	return {
+		nom: 'Sauvegarde automatique',
+		reussie,
+		tentative,
+		prochaine,
+		en_cours: /create|progress|en cours/i.test(etatManager ?? ''),
+		etat,
+		probleme,
+	}
+}
+
 // Capteurs de l'integration System Monitor, reconnus par leur nom (anglais ou francais) :
 // leurs identifiants dependent de la langue de Home Assistant a leur creation.
 function systemMonitor(etats) {
@@ -538,6 +571,7 @@ export async function homeassistant(config) {
 			.map((e) => `${e.attributes.friendly_name ?? e.entity_id} (${e.state} %)`)
 		const entites = config.entites ?? {}
 		const sm = systemMonitor(etats)
+		const sauvegarde = sauvegardesHA(etats, config.sauvegardes ?? {})
 		const choisir = (cle) => valeur(entites[cle]) ?? sm[cle]
 		const mesures = {
 			version: infos.version,
@@ -545,6 +579,7 @@ export async function homeassistant(config) {
 			memoire: choisir('memoire'),
 			temperature: choisir('temperature'),
 			disques: sm.disques,
+			sauvegardes: sauvegarde ? [sauvegarde] : null,
 			info: sm.trouve ? null : 'Processeur, mémoire et disques : ajouter l\'intégration System Monitor dans Home Assistant',
 			mises_a_jour: majs,
 			piles_faibles: piles,
@@ -552,6 +587,7 @@ export async function homeassistant(config) {
 		const alertes = []
 		if (majs.length) alertes.push({niveau: 'attention', texte: `${nom} : ${majs.length} mise(s) à jour en attente`})
 		if (piles.length) alertes.push({niveau: 'attention', texte: `${nom} : ${piles.length} pile(s) faible(s)`})
+		if (sauvegarde?.probleme) alertes.push({niveau: sauvegarde.etat, texte: `${nom} : sauvegarde, ${sauvegarde.probleme}`})
 		return carte({nom, lien: config.url, mesures, alertes})
 	} catch (erreur) {
 		return enErreur(nom, erreur, {lien: config.url})

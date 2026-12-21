@@ -104,6 +104,7 @@ function vueInfra(d) {
 		${bandeau(d.alertes)}
 		${section('serveurs', 'Serveurs', d.serveurs.map((s) => carteServeur(s, d.historique)).join(''), etatGlobal(d.serveurs))}
 		${sectionServices(d.serveurs, d.liens)}
+		${sectionSauvegardes(d.serveurs)}
 		${section('reseau', 'Réseau et internet', `
 			${d.reseau.pihole ? cartePihole(d.reseau.pihole, d.historique) : ''}
 			${d.reseau.debit ? carteDebit(d.reseau.debit) : ''}`, etatGlobal([d.reseau.pihole, d.reseau.debit]))}
@@ -425,6 +426,42 @@ function blocSante(c) {
 
 // Section « Services » : une carte par serveur, avec les moniteurs d'Uptime Kuma
 // et, pour ZimaOS, les conteneurs lus par Glances.
+// ---------- Sauvegardes ----------
+
+function ilYa(t) {
+	const minutes = Math.round((Date.now() - t) / 60_000)
+	if (minutes < 60) return `il y a ${minutes} min`
+	const heures = Math.round(minutes / 60)
+	return heures < 48 ? `il y a ${heures} h` : `il y a ${Math.round(heures / 24)} j`
+}
+
+function sectionSauvegardes(serveurs) {
+	const avec = serveurs.filter((c) => c.mesures?.sauvegardes?.length)
+	if (!avec.length) return ''
+	const cartes = avec
+		.map((c) => {
+			const liste = c.mesures.sauvegardes
+			const etat = liste.some((b) => b.etat === 'erreur') ? 'erreur' : liste.some((b) => b.etat === 'attention') ? 'attention' : 'ok'
+			const lignes = liste
+				.map((b) => {
+					const quand = b.reussie ? `${ilYa(b.reussie)} · ${jourHeure(b.reussie)}` : 'jamais'
+					const suite = [
+						b.en_cours && 'sauvegarde en cours',
+						b.prochaine && `prochaine : ${jourHeure(b.prochaine)}`,
+					]
+						.filter(Boolean)
+						.join(' · ')
+					const probleme = b.probleme ? `<div class="probleme">${esc(b.probleme)}</div>` : ''
+					return `<li><span class="point ${b.etat}"></span><span class="nom">${esc(b.nom)}${probleme}${suite ? `<div class="discret" style="font-size:12px">${esc(suite)}</div>` : ''}</span><span class="info">${esc(quand)}</span></li>`
+				})
+				.join('')
+			const lien = c.cle === 'homeassistant' && c.lien ? `${c.lien.replace(/\/$/, '')}/config/backup` : c.lien
+			return `<section class="carte ${etat}">${entete({...c, etat, lien}, '')}<ul class="services">${lignes}</ul></section>`
+		})
+		.join('')
+	return section('sauvegardes', 'Sauvegardes', cartes, etatGlobal(avec.flatMap((c) => c.mesures.sauvegardes)))
+}
+
 function sectionServices(serveurs, liens) {
 	const cartes = serveurs.filter((c) => c.services?.length || c.conteneurs?.length)
 	if (!cartes.length) return ''
