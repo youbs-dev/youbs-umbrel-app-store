@@ -472,6 +472,47 @@ export async function zimaos(config, s) {
 
 // ---------- Home Assistant : API REST ----------
 
+// Capteurs de l'integration System Monitor, reconnus par leur nom (anglais ou francais) :
+// leurs identifiants dependent de la langue de Home Assistant a leur creation.
+function systemMonitor(etats) {
+	const capteurs = etats
+		.filter((e) => /^sensor\.system_monitor/.test(e.entity_id) && Number.isFinite(Number(e.state)))
+		.map((e) => ({
+			nom: (e.attributes.friendly_name ?? '').replace(/^System Monitor\s*/i, ''),
+			unite: e.attributes.unit_of_measurement ?? '',
+			classe: e.attributes.device_class ?? '',
+			valeur: Number(e.state),
+		}))
+	const trouver = (test) => capteurs.find(test)?.valeur ?? null
+	const resultat = {
+		trouve: capteurs.length > 0,
+		cpu: trouver((c) => c.unite === '%' && /processor use|utilisation du processeur/i.test(c.nom)),
+		memoire: trouver((c) => c.unite === '%' && /memory usage|utilisation de la m[ée]moire/i.test(c.nom)),
+		temperature: trouver((c) => c.classe === 'temperature' && /processor|processeur/i.test(c.nom)),
+	}
+	// Disques : « Disk usage /media » (%), « Disk use /media » et « Disk free /media » (Gio)
+	const chemin = (nom) => nom.match(/\s(\/\S*)$/)?.[1] ?? null
+	const parChemin = new Map()
+	for (const c of capteurs) {
+		const ch = chemin(c.nom)
+		if (!ch || !/disk|disque/i.test(c.nom)) continue
+		if (!parChemin.has(ch)) parChemin.set(ch, {})
+		const d = parChemin.get(ch)
+		const go = /gib|gio/i.test(c.unite) ? c.valeur * 1.073741824 : /gb|go/i.test(c.unite) ? c.valeur : /tib|tio/i.test(c.unite) ? c.valeur * 1099.511627776 : null
+		if (c.unite === '%') d.pct = c.valeur
+		else if (go != null && /free|libre/i.test(c.nom)) d.libre_go = go
+		else if (go != null) d.utilise_go = go
+	}
+	resultat.disques = [...parChemin]
+		.map(([ch, d]) => {
+			const total = d.libre_go != null && d.utilise_go != null ? d.libre_go + d.utilise_go : null
+			const pct = d.pct ?? (total ? (100 * d.utilise_go) / total : null)
+			return pct == null ? null : {nom: ch === '/' ? 'Système' : ch.split('/').pop(), chemin: ch, pct, total_go: total}
+		})
+		.filter(Boolean)
+	return resultat
+}
+
 export async function homeassistant(config) {
 	const nom = config.nom ?? 'Home Assistant'
 	if (!config.url || !config.jeton) return enErreur(nom, 'adresse ou jeton absent de la config', {lien: config.url})
@@ -493,11 +534,15 @@ export async function homeassistant(config) {
 			.filter((e) => e.attributes.device_class === 'battery' && Number(e.state) < seuilPile)
 			.map((e) => `${e.attributes.friendly_name ?? e.entity_id} (${e.state} %)`)
 		const entites = config.entites ?? {}
+		const sm = systemMonitor(etats)
+		const choisir = (cle) => valeur(entites[cle]) ?? sm[cle]
 		const mesures = {
 			version: infos.version,
-			cpu: valeur(entites.cpu),
-			memoire: valeur(entites.memoire),
-			temperature: valeur(entites.temperature),
+			cpu: choisir('cpu'),
+			memoire: choisir('memoire'),
+			temperature: choisir('temperature'),
+			disques: sm.disques,
+			info: sm.trouve ? null : 'Processeur, mémoire et disques : ajouter l\'intégration System Monitor dans Home Assistant',
 			mises_a_jour: majs,
 			indisponibles: indisponibles.length,
 			piles_faibles: piles,
