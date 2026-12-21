@@ -239,6 +239,29 @@ function santeGlances(raid, smart) {
 
 // ---------- ZimaOS : via Glances ----------
 
+// Glances tourne dans un conteneur : il voit aussi les fichiers montes par Docker
+// (/etc/hosts...) et les systemes de fichiers virtuels. On ne garde que les vrais disques,
+// une fois chacun (le chemin le plus court pour une meme partition).
+const FS_VIRTUELS = new Set(['tmpfs', 'devtmpfs', 'overlay', 'squashfs', 'proc', 'sysfs', 'cgroup2', 'nsfs', 'fuse.lxcfs'])
+function disquesGlances(fs) {
+	const parDisque = new Map()
+	for (const d of fs) {
+		if (FS_VIRTUELS.has(d.fs_type) || d.size < 1e9) continue
+		if (/^\/(etc|proc|sys|dev|run)(\/|$)/.test(d.mnt_point)) continue
+		const cle = d.device_name ?? d.mnt_point
+		const deja = parDisque.get(cle)
+		if (!deja || d.mnt_point.length < deja.mnt_point.length) parDisque.set(cle, d)
+	}
+	return [...parDisque.values()]
+		.map((d) => ({
+			nom: d.mnt_point.replace(/^\/rootfs(?=\/|$)/, '') || '/',
+			externe: /^\/(rootfs\/)?media\//.test(d.mnt_point),
+			pct: d.percent,
+			total_go: d.size / 1e9,
+		}))
+		.sort((a, b) => a.externe - b.externe || b.total_go - a.total_go)
+}
+
 export async function zimaos(config, s) {
 	const nom = config.nom ?? 'ZimaOS'
 	if (!config.glances) return enErreur(nom, 'adresse de Glances absente de la config', {lien: config.lien})
@@ -260,9 +283,7 @@ export async function zimaos(config, s) {
 			memoire_go: mem.used / 1e9,
 			memoire_total_go: mem.total / 1e9,
 			temperature: temperatures.length ? Math.max(...temperatures.map((c) => c.value)) : null,
-			disques: fs
-				.filter((d) => d.size > 1e9)
-				.map((d) => ({nom: d.mnt_point, pct: d.percent, total_go: d.size / 1e9})),
+			disques: disquesGlances(fs),
 		}
 		// Glances donne « 12 days, 4:03:11 » : converti en secondes.
 		const u = typeof uptime === 'string' ? uptime.match(/(?:(\d+) days?, )?(\d+):(\d+):(\d+)/) : null
