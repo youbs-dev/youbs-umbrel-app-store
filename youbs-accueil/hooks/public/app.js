@@ -1,0 +1,365 @@
+// Page d'Accueil : choix du profil a la racine, tableau de bord sur /p/<profil>.
+const contenu = document.getElementById('contenu')
+const onglets = document.getElementById('onglets')
+const qui = document.getElementById('qui')
+
+// Tout texte venant d'une source passe par esc() avant d'aller dans le HTML.
+const esc = (v) =>
+	String(v ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c])
+const lienSur = (url) => (/^https?:\/\//i.test(url ?? '') ? esc(url) : null)
+const nb = (v, d = 0) =>
+	v == null || Number.isNaN(v) ? '–' : Number(v).toLocaleString('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d})
+const heure = (t) => new Date(t).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})
+const jourHeure = (t) =>
+	new Date(t).toLocaleString('fr-FR', {weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})
+const debitTexte = (mbps) => (mbps >= 1000 ? `${nb(mbps / 1000, 2)} <small>Gbit/s</small>` : `${nb(mbps)} <small>Mbit/s</small>`)
+
+const PARTIES = {
+	admin: [
+		['infrastructure', 'Infrastructure'],
+		['medias', 'Médias'],
+		['fichiers', 'Fichiers maison'],
+	],
+	media: [['medias', 'Médias']],
+	fichiers: [['fichiers', 'Fichiers maison']],
+}
+
+async function api(chemin, options) {
+	const r = await fetch(chemin, options)
+	if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erreur ?? r.statusText)
+	return r.json()
+}
+
+// ---------- Choix du profil ----------
+
+async function choixProfil() {
+	onglets.innerHTML = ''
+	const profils = await api('/api/profils')
+	contenu.innerHTML = `
+		<h1 class="titre-choix">Qui est là ?</h1>
+		<div class="profils">${profils
+			.map(
+				(p) => `<a href="/p/${encodeURIComponent(p.id)}">
+					<span class="avatar">${esc(String(p.nom ?? p.id).slice(0, 1).toUpperCase())}</span>
+					<span>${esc(p.nom ?? p.id)}</span></a>`,
+			)
+			.join('')}</div>`
+}
+
+// ---------- Tableau de bord ----------
+
+let minuterie = null
+
+async function tableau(idProfil) {
+	const profil = await api(`/api/p/${encodeURIComponent(idProfil)}`)
+	localStorage.setItem('profil', profil.id)
+	const parties = PARTIES[profil.role] ?? []
+	const demandee = new URLSearchParams(location.search).get('partie')
+	const partie = parties.find(([cle]) => cle === demandee)?.[0] ?? parties[0]?.[0]
+	qui.textContent = profil.nom ?? profil.id
+	onglets.innerHTML =
+		parties.length > 1
+			? parties
+					.map(
+						([cle, nom]) =>
+							`<a href="?partie=${cle}" ${cle === partie ? 'aria-current="page"' : ''}>${esc(nom)}</a>`,
+					)
+					.join('')
+			: ''
+
+	clearTimeout(minuterie)
+	if (partie === 'infrastructure') return infrastructure(profil.id)
+	contenu.innerHTML = `<p class="bientot">La partie « ${esc(
+		parties.find(([c]) => c === partie)?.[1] ?? '',
+	)} » arrive dans une prochaine version.</p>`
+}
+
+async function infrastructure(idProfil) {
+	let donnees
+	try {
+		donnees = await api(`/api/p/${encodeURIComponent(idProfil)}/infrastructure`)
+	} catch (erreur) {
+		contenu.innerHTML = `<p class="erreur-texte">Impossible de lire l'état : ${esc(erreur.message)}</p>`
+		minuterie = setTimeout(() => infrastructure(idProfil), 15000)
+		return
+	}
+	// Garde les blocs « services » ouverts d'un rafraichissement a l'autre.
+	const ouverts = new Set([...contenu.querySelectorAll('details[open]')].map((d) => d.dataset.cle))
+	contenu.innerHTML = vueInfra(donnees)
+	for (const d of contenu.querySelectorAll('details')) if (ouverts.has(d.dataset.cle)) d.open = true
+	const bouton = contenu.querySelector('#tester')
+	bouton?.addEventListener('click', async () => {
+		bouton.disabled = true
+		bouton.textContent = 'Test en cours…'
+		await api(`/api/p/${encodeURIComponent(idProfil)}/debit/tester`, {method: 'POST'}).catch(() => {})
+		minuterie = setTimeout(() => infrastructure(idProfil), 3000)
+	})
+	minuterie = setTimeout(() => infrastructure(idProfil), (donnees.rafraichissement_s ?? 15) * 1000)
+}
+
+function vueInfra(d) {
+	return `
+		${bandeau(d.alertes)}
+		${section('serveurs', 'Serveurs', d.serveurs.map((s) => carteServeur(s, d.historique)).join(''))}
+		${sectionServices(d.serveurs, d.liens)}
+		${section('reseau', 'Réseau et internet', `
+			${d.reseau.pihole ? cartePihole(d.reseau.pihole, d.historique) : ''}
+			${d.reseau.debit ? carteDebit(d.reseau.debit) : ''}`)}
+		<p class="discret" style="margin-top:24px;font-size:12px">Mis à jour à ${heure(d.maj)}</p>`
+}
+
+// Sections repliables. L'etat est garde dans le navigateur, pour chaque profil.
+const cleMasquees = () => `sections-masquees:${localStorage.getItem('profil') ?? ''}`
+const masquees = () => new Set(JSON.parse(localStorage.getItem(cleMasquees()) ?? '[]'))
+
+function section(cle, titre, cartes) {
+	const masquee = masquees().has(cle)
+	return `<section class="bloc${masquee ? ' replie' : ''}" data-section="${cle}">
+		<div class="titre-section"><h2>${esc(titre)}</h2>
+			<button class="replier" type="button" aria-expanded="${!masquee}">${masquee ? 'Afficher' : 'Masquer'}</button></div>
+		<div class="grille">${cartes}</div></section>`
+}
+
+contenu.addEventListener('click', (evenement) => {
+	const bouton = evenement.target.closest('button.replier')
+	if (!bouton) return
+	const bloc = bouton.closest('.bloc')
+	const ensemble = masquees()
+	const replie = bloc.classList.toggle('replie')
+	replie ? ensemble.add(bloc.dataset.section) : ensemble.delete(bloc.dataset.section)
+	localStorage.setItem(cleMasquees(), JSON.stringify([...ensemble]))
+	bouton.textContent = replie ? 'Afficher' : 'Masquer'
+	bouton.setAttribute('aria-expanded', String(!replie))
+})
+
+function bandeau(alertes) {
+	if (!alertes.length)
+		return `<div class="bandeau ok"><span class="point ok"></span><div><strong>Tout va bien</strong>
+			<div class="discret">Aucune alerte sur les serveurs, les services et le réseau.</div></div></div>`
+	const niveau = alertes.some((a) => a.niveau === 'erreur') ? 'erreur' : 'attention'
+	return `<div class="bandeau ${niveau}"><span class="point ${niveau}"></span><div>
+		<strong>${alertes.length} alerte${alertes.length > 1 ? 's' : ''}</strong>
+		<ul>${alertes.map((a) => `<li><span class="point ${a.niveau}"></span>${esc(a.texte)}</li>`).join('')}</ul></div></div>`
+}
+
+function entete(c, sous) {
+	const lien = lienSur(c.lien)
+	return `<div class="entete"><span class="point ${c.etat}"></span><h3>${esc(c.nom)}</h3>
+		${lien ? `<a href="${lien}" target="_blank" rel="noopener">Ouvrir ↗</a>` : ''}</div>
+		${sous ? `<div class="sous">${sous}</div>` : ''}`
+}
+
+// Mini-courbe des N dernieres heures.
+function courbe(points, max) {
+	const valeurs = points.filter((p) => p.v != null)
+	if (valeurs.length < 2) return '<svg viewBox="0 0 100 28"></svg>'
+	const t0 = valeurs[0].t
+	const t1 = valeurs.at(-1).t
+	const haut = max ?? (Math.max(...valeurs.map((p) => p.v)) * 1.1 || 1)
+	const coords = valeurs.map((p) => [((p.t - t0) / (t1 - t0 || 1)) * 100, 27 - (Math.min(p.v, haut) / haut) * 25])
+	const ligne = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')
+	return `<svg viewBox="0 0 100 28" preserveAspectRatio="none">
+		<path d="${ligne}L100,28L0,28Z" fill="var(--accent)" opacity=".12"/>
+		<path d="${ligne}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`
+}
+
+function stat(libelle, valeur, unite, options = {}) {
+	return `<div class="stat ${options.alerte ? 'attention' : ''}"><div class="libelle">${libelle}</div>
+		<div class="valeur">${valeur}${unite ? `<small>${unite}</small>` : ''}</div>${options.courbe ?? ''}</div>`
+}
+
+const serie = (historique, cle, champ) => historique.map((p) => ({t: p.t, v: p[cle]?.[champ] ?? null}))
+
+function duree(secondes) {
+	const j = Math.floor(secondes / 86400)
+	const h = Math.floor((secondes % 86400) / 3600)
+	return j ? `${j} j ${h} h` : `${h} h ${Math.floor((secondes % 3600) / 60)} min`
+}
+
+function carteServeur(c, historique) {
+	const m = c.mesures ?? {}
+	if (!Object.keys(m).length)
+		return `<section class="carte erreur">${entete(c)}<p class="erreur-texte">${esc(c.alertes[0]?.texte ?? 'Aucune donnée')}</p></section>`
+
+	const sous = [
+		m.version && `Version ${esc(m.version)}`,
+		m.uptime_s != null && `Allumé depuis ${duree(m.uptime_s)}`,
+		m.uptime_texte && `Allumé depuis ${esc(m.uptime_texte)}`,
+	]
+		.filter(Boolean)
+		.join(' · ')
+
+	const stats = []
+	if (m.cpu != null) stats.push(stat('Processeur', nb(m.cpu), '%', {courbe: courbe(serie(historique, c.cle, 'cpu'), 100)}))
+	if (m.temperature != null)
+		stats.push(stat('Température', nb(m.temperature), '°C', {courbe: courbe(serie(historique, c.cle, 'temperature'), 100)}))
+	if (m.memoire != null)
+		stats.push(
+			stat('Mémoire', nb(m.memoire), '%', {
+				courbe: m.memoire_go != null ? `<div class="discret" style="font-size:12px">${nb(m.memoire_go, 1)} / ${nb(m.memoire_total_go, 0)} Go</div>` : courbe(serie(historique, c.cle, 'memoire'), 100),
+			}),
+		)
+	if (m.watts != null) stats.push(stat('Consommation CPU', nb(m.watts, 1), 'W'))
+
+	const disques = (m.disques ?? [])
+		.map(
+			(d) => `<div class="disque"><div class="ligne"><span title="${esc(d.chemin ?? d.nom)}">${esc(d.nom)}${d.externe ? ' <em class="etiquette">externe</em>' : ''}</span><span>${nb(d.pct)} % de ${nb(d.total_go >= 1000 ? d.total_go / 1000 : d.total_go, d.total_go >= 1000 ? 1 : 0)} ${d.total_go >= 1000 ? 'To' : 'Go'}</span></div>
+			<div class="barre ${d.pct >= 85 ? 'attention' : ''}"><span style="width:${Math.min(100, d.pct).toFixed(1)}%"></span></div></div>`,
+		)
+		.join('')
+
+	let ha = ''
+	if (c.cle === 'homeassistant') {
+		const lignes = []
+		lignes.push(
+			m.mises_a_jour?.length
+				? `<details data-cle="ha-maj"><summary>${m.mises_a_jour.length} mise(s) à jour en attente</summary><ul class="liste">${m.mises_a_jour.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`
+				: '<div class="discret" style="font-size:13px">Aucune mise à jour en attente</div>',
+		)
+		if (m.piles_faibles?.length)
+			lignes.push(
+				`<details data-cle="ha-piles"><summary>${m.piles_faibles.length} pile(s) faible(s)</summary><ul class="liste">${m.piles_faibles.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>`,
+			)
+		lignes.push(`<div class="discret" style="font-size:13px">${nb(m.indisponibles)} entité(s) indisponible(s)</div>`)
+		ha = lignes.join('')
+	}
+
+	return `<section class="carte ${c.etat}">${entete(c, sous)}
+		${stats.length ? `<div class="stats">${stats.join('')}</div>` : ''}
+		${disques}${blocSante(c)}${ha}</section>`
+}
+
+function blocSante(c) {
+	const m = c.mesures ?? {}
+	const disques = m.sante ?? []
+	const raid = m.raid ?? []
+	if (!disques.length && !raid.length)
+		return m.sante_info ? `<div class="discret" style="font-size:12px">Santé des disques : ${esc(m.sante_info)}</div>` : ''
+	const ennuis = [...disques, ...raid].filter((x) => x.etat === 'erreur' || x.etat === 'attention').length
+	const lignesRaid = raid
+		.map((g) => {
+			const detail = [
+				g.niveau && esc(g.niveau.toUpperCase()),
+				g.prevus != null && `${g.presents}/${g.prevus} disques`,
+				g.carte && `[${esc(g.carte)}]`,
+				g.reconstruction && `${esc(g.reconstruction.type)} ${nb(g.reconstruction.pct, 1)} %`,
+			]
+				.filter(Boolean)
+				.join(' · ')
+			return `<li><span class="point ${g.etat}"></span><span class="nom">RAID ${esc(g.nom)}</span><span class="info">${detail}</span></li>`
+		})
+		.join('')
+	const lignesDisques = disques
+		.map((d) => {
+			const detail = [
+				d.type && esc(d.type),
+				d.temperature != null && `${nb(d.temperature)} °C`,
+				d.heures != null && `${nb(d.heures / 24 / 365, 1)} an(s)`,
+				d.usure_pct != null && `usure ${nb(d.usure_pct)} %`,
+			]
+				.filter(Boolean)
+				.join(' · ')
+			const probleme = d.problemes?.length ? `<div class="probleme">${esc(d.problemes.join(', '))}</div>` : ''
+			return `<li><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.peripherique)}">${esc(d.modele)}${probleme}</span><span class="info">${detail}</span></li>`
+		})
+		.join('')
+	return `<details data-cle="sante-${c.cle}" ${ennuis ? 'open' : ''}>
+		<summary>Santé des disques <span class="compte">${ennuis ? `<span style="color:var(--attention)">${ennuis} à surveiller</span> · ` : ''}${disques.length} disque(s)${raid.length ? `, ${raid.length} RAID` : ''}</span></summary>
+		<ul class="services">${lignesRaid}${lignesDisques}</ul>
+		${m.sante_info ? `<div class="discret" style="font-size:12px">${esc(m.sante_info)}</div>` : ''}
+	</details>`
+}
+
+// Section « Services » : une carte par serveur, avec les moniteurs d'Uptime Kuma
+// et, pour ZimaOS, les conteneurs lus par Glances.
+function sectionServices(serveurs, liens) {
+	const cartes = serveurs.filter((c) => c.services?.length || c.conteneurs?.length)
+	if (!cartes.length) return ''
+	return section('services', 'Services', cartes.map((c) => carteServices(c, liens)).join(''))
+}
+
+function carteServices(c, liens) {
+	const kuma = c.services ?? []
+	const conteneurs = [...(c.conteneurs ?? [])].sort(
+		(a, b) => (a.etat === 'erreur' ? 0 : 1) - (b.etat === 'erreur' ? 0 : 1) || a.nom.localeCompare(b.nom, 'fr'),
+	)
+	const tous = [...kuma, ...conteneurs]
+	const enPanne = tous.filter((s) => s.etat === 'erreur').length
+	const aSurveiller = tous.filter((s) => s.etat === 'attention').length
+	const etat = enPanne ? 'erreur' : aSurveiller ? 'attention' : 'ok'
+	const lienKuma = lienSur(liens?.uptime_kuma)
+	const sous = enPanne
+		? `<span style="color:var(--erreur)">${enPanne} en panne</span> sur ${tous.length}`
+		: `${tous.length} service(s), tous en ligne`
+	const ligne = (s, info) =>
+		`<li><span class="point ${s.etat}"></span><span class="nom">${esc(s.nom)}</span><span class="info">${info}</span></li>`
+	return `<section class="carte ${etat}">
+		<div class="entete"><span class="point ${etat}"></span><h3>${esc(c.nom)}</h3>
+			${lienKuma && kuma.length ? `<a href="${lienKuma}" target="_blank" rel="noopener">Uptime Kuma ↗</a>` : ''}</div>
+		<div class="sous">${sous}</div>
+		${kuma.length ? `<div class="groupe">Applications (Uptime Kuma)</div><ul class="services">${kuma.map((s) => ligne(s, s.reponse_ms != null ? `${nb(s.reponse_ms)} ms` : s.etat === 'erreur' ? 'hors ligne' : '')).join('')}</ul>` : ''}
+		${conteneurs.length ? `<div class="groupe">Conteneurs (Glances)</div><ul class="services">${conteneurs.map((s) => ligne(s, s.etat === 'erreur' ? esc(s.statut) : `${nb(s.cpu, 1)} % · ${nb(s.memoire_mo)} Mo`)).join('')}</ul>` : ''}
+	</section>`
+}
+
+function cartePihole(c, historique) {
+	const m = c.mesures ?? {}
+	if (!Object.keys(m).length)
+		return `<section class="carte erreur">${entete(c)}<p class="erreur-texte">${esc(c.alertes[0]?.texte)}</p></section>`
+	const sous = m.blocage === 'enabled' ? 'Blocage actif' : m.blocage ? `Blocage : ${esc(m.blocage)}` : ''
+	return `<section class="carte ${c.etat}">${entete(c, sous)}<div class="stats">
+		${stat('Requêtes (24 h)', nb(m.requetes), '', {courbe: courbe(serie(historique, 'pihole', 'requetes'))})}
+		${stat('Bloquées', nb(m.pct_bloquees, 1), '%', {courbe: `<div class="discret" style="font-size:12px">${nb(m.bloquees)} requêtes</div>`})}
+		${stat('Clients actifs', nb(m.clients), '')}
+		${stat('Domaines bloqués', nb(m.domaines_bloques), '')}
+	</div></section>`
+}
+
+function carteDebit(c) {
+	const m = c.mesures ?? {}
+	const r = m.dernier
+	const sous = r ? `Dernier test : ${jourHeure(r.t)} · ${esc(r.serveur)}` : 'Aucun test pour le moment'
+	const prochain = m.prochain ? `Prochain test : ${jourHeure(m.prochain)}` : ''
+	const plafond = m.plafond?.descendant
+	return `<section class="carte ${c.etat}">${entete(c, sous)}
+		${
+			r
+				? `<div class="stats">
+			${stat('Descendant', debitTexte(r.descendant), '', {alerte: false, courbe: plafond ? `<div class="discret" style="font-size:12px">${nb((100 * r.descendant) / plafond)} % du maximum possible</div>` : ''})}
+			${stat('Montant', debitTexte(r.montant), '')}
+			${stat('Latence', nb(r.latence, 1), 'ms')}
+			${stat('Gigue', nb(r.gigue, 1), 'ms')}
+		</div>`
+				: ''
+		}
+		${grapheDebit(c.historique, m.plafond)}
+		<div style="display:flex;align-items:center;gap:12px">
+			<button id="tester" ${m.enCours ? 'disabled' : ''}>${m.enCours ? 'Test en cours…' : 'Tester maintenant'}</button>
+			<span class="discret" style="font-size:12px">${prochain}</span>
+		</div>
+	</section>`
+}
+
+function grapheDebit(points, plafond) {
+	if (!points?.length || points.length < 2)
+		return '<div class="discret" style="font-size:13px">La courbe sur 7 jours apparaîtra après quelques tests.</div>'
+	const max = Math.max(plafond?.descendant ?? 0, ...points.map((p) => Math.max(p.descendant, p.montant))) * 1.05
+	const t0 = points[0].t
+	const t1 = points.at(-1).t
+	const x = (t) => ((t - t0) / (t1 - t0 || 1)) * 300
+	const y = (v) => 100 - (v / max) * 92
+	const ligne = (cle) => points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p[cle]).toFixed(1)}`).join('')
+	const plaf = plafond?.descendant ? `<line x1="0" x2="300" y1="${y(plafond.descendant)}" y2="${y(plafond.descendant)}" stroke="var(--discret)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ''
+	return `<div class="graphe"><svg viewBox="0 0 300 100" preserveAspectRatio="none">${plaf}
+		<path d="${ligne('descendant')}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+		<path d="${ligne('montant')}" fill="none" stroke="#c39bf5" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+		<div class="legende"><span class="l-desc">Descendant</span><span class="l-mont">Montant</span>${plaf ? `<span class="l-max">Maximum possible, ${debitTexte(plafond.descendant).replace(/<[^>]+>/g, '')}</span>` : ''}<em>7 jours</em></div></div>`
+}
+
+// ---------- Aiguillage ----------
+
+const m = location.pathname.match(/^\/p\/([^/]+)/)
+const route = m ? tableau(decodeURIComponent(m[1])) : choixProfil()
+route.catch((erreur) => {
+	contenu.innerHTML = `<p class="erreur-texte">${esc(erreur.message)}</p><p><a href="/">Choisir un profil</a></p>`
+})

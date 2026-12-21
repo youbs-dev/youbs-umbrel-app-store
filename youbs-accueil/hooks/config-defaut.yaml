@@ -1,0 +1,71 @@
+# Configuration d'Accueil. Les modifications sont prises en compte sans redemarrer.
+# Ce fichier est dans l'app Fichiers > Applications > youbs-accueil > data > config.yaml
+
+# Profils, sans mot de passe. Chacun a sa page : http://<umbrel>:8504/p/<id>
+# role : admin (voit tout), media, fichiers. masque : absent de l'ecran de choix.
+profils:
+  - id: brice
+    nom: Brice
+    role: admin
+    masque: true
+  - id: media
+    nom: Médias
+    role: media
+  - id: fichiers
+    nom: Fichiers maison
+    role: fichiers
+
+infrastructure:
+  rafraichissement_s: 15
+  historique_h: 6
+
+  # Umbrel : lu directement par l'app, rien a configurer.
+  umbrel:
+    nom: Umbrel
+    lien: http://umbrel.local
+
+  # NAS ZimaOS, via Glances (port 61208). api : 4 pour Glances 4.x, 5 pour Glances 5.x
+  zimaos:
+    nom: NAS ZimaOS
+    glances: http://192.168.1.20:61208
+    api: 4
+    lien: http://192.168.1.20
+    conteneurs_masques: []
+
+  # Home Assistant : jeton longue duree (Profil > Securite > Jetons d'acces longue duree)
+  homeassistant:
+    nom: Home Assistant
+    url: http://192.168.1.10:8123
+    jeton: ""
+    # Entites de l'integration System Monitor (laisser vide si absente)
+    entites:
+      cpu: sensor.system_monitor_processor_use
+      memoire: sensor.system_monitor_memory_usage
+      temperature: sensor.system_monitor_processor_temperature
+    pile_faible: 20
+
+  # Pi-hole sur Umbrel : le mot de passe est celui affiche par Umbrel pour l'app Pi-hole,
+  # ou un mot de passe d'application cree dans Pi-hole.
+  pihole:
+    url: http://host.docker.internal:8482
+    mot_de_passe: ""
+
+  # Uptime Kuma : Parametres > Cles API. Les moniteurs dont l'adresse contient
+  # l'adresse du NAS vont dans la carte ZimaOS, les autres dans la carte Umbrel.
+  uptime_kuma:
+    url: http://uptime-kuma_server_1:3001
+    lien: http://umbrel.local:8385
+    cle_api: ""
+
+  # Test de debit Ookla. Le programme est telecharge au premier test.
+  debit_internet:
+    actif: true
+    frequence_h: 4
+    abonnement_mbps: {descendant: 8000, montant: 8000}
+    port_reseau_mbps: 2500
+    alerte_sous_pct: 50
+
+  seuils:
+    temperature_cpu: 80
+    disque_plein: 85
+    memoire_pleine: 90

@@ -1,0 +1,53 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-accueil_server_1
+      APP_PORT: 3000
+      # Pas de connexion Umbrel : chacun choisit son profil, sans mot de passe.
+      # L'app reste accessible seulement en local et via Tailscale, comme Umbrel.
+      PROXY_AUTH_ADD: "false"
+
+  server:
+    image: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    restart: unless-stopped
+    init: true
+    # Root : le compteur d'energie energy_uj du processeur n'est lisible que par root.
+    # Le conteneur n'a aucun autre droit et n'ecrit que dans son dossier de donnees.
+    user: "0:0"
+    command: ["node", "/app/serveur.mjs"]
+    environment:
+      TZ: Europe/Paris
+      DATA_DIR: /data
+    extra_hosts:
+      # Pour joindre Pi-hole, qui tourne sur le reseau de l'hote
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${APP_DATA_DIR}/hooks:/app:ro
+      - ${APP_DATA_DIR}/data:/data
+      # Racine de l'hote en lecture seule, pour lister tous les disques (externes compris)
+      # et lire leur espace libre. rslave : un disque branche plus tard apparait aussi.
+      # Sert aussi au compteur Intel RAPL, que Docker masque dans le /sys du conteneur.
+      - /:/host:ro,rslave
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Lecture SMART des disques. Seul conteneur de l'app avec acces aux disques :
+  # smartctl doit lire les peripheriques bruts, ce qui demande le mode privilegie.
+  # Il n'ouvre aucun port et n'ecrit que smart.json dans le dossier de donnees.
+  smart:
+    image: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    restart: unless-stopped
+    init: true
+    privileged: true
+    command: ["sh", "-c", "apk add --no-cache smartmontools >/dev/null && exec node /app/smart.mjs"]
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ${APP_DATA_DIR}/hooks:/app:ro
+      - ${APP_DATA_DIR}/data:/data
