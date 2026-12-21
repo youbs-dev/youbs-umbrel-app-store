@@ -241,8 +241,8 @@ function blocSante(c) {
 			const detail = [
 				g.niveau && esc(g.niveau.toUpperCase()),
 				g.prevus != null && `${g.presents}/${g.prevus} disques`,
-				g.carte && `[${esc(g.carte)}]`,
-				g.reconstruction && `${esc(g.reconstruction.type)} ${nb(g.reconstruction.pct, 1)} %`,
+				g.carte && (/^[U_]+$/.test(g.carte) ? `[${esc(g.carte)}]` : esc(g.carte)),
+				g.reconstruction?.pct != null && `${esc(g.reconstruction.type)} ${nb(g.reconstruction.pct, 1)} %`,
 			]
 				.filter(Boolean)
 				.join(' · ')
