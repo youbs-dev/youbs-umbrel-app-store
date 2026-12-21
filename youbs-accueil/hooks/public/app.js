@@ -217,8 +217,11 @@ function entete(c, sous) {
 		${sous ? `<div class="sous">${sous}</div>` : ''}`
 }
 
-// Mini-courbe des N dernieres heures.
-function courbe(points, max) {
+// Mini-courbe des dernieres heures. Survol ou toucher : valeur et heure du point ;
+// clic : minimum, moyenne et maximum de la periode (avec l'heure du pic).
+const courbesOuvertes = new Set()
+
+function courbe(points, max, options = {}) {
 	const valeurs = points.filter((p) => p.v != null)
 	if (valeurs.length < 2) return '<svg viewBox="0 0 100 28"></svg>'
 	const t0 = valeurs[0].t
@@ -226,15 +229,66 @@ function courbe(points, max) {
 	const haut = max ?? (Math.max(...valeurs.map((p) => p.v)) * 1.1 || 1)
 	const coords = valeurs.map((p) => [((p.t - t0) / (t1 - t0 || 1)) * 100, 27 - (Math.min(p.v, haut) / haut) * 25])
 	const ligne = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')
-	return `<svg viewBox="0 0 100 28" preserveAspectRatio="none">
+	const unite = options.unite ?? ''
+	const d = options.decimales ?? 0
+	const pic = valeurs.reduce((a, p) => (p.v > a.v ? p : a))
+	const creux = valeurs.reduce((a, p) => (p.v < a.v ? p : a))
+	const moyenne = valeurs.reduce((n, p) => n + p.v, 0) / valeurs.length
+	const heures = Math.max(1, Math.round((t1 - t0) / 3600_000))
+	const serieCompacte = JSON.stringify(valeurs.map((p) => [p.t, Math.round(p.v * 10) / 10]))
+	return `<div class="courbe" data-serie="${esc(serieCompacte)}" data-unite="${esc(unite)}" data-decimales="${d}" data-haut="${haut}">
+		<svg viewBox="0 0 100 28" preserveAspectRatio="none">
 		<path d="${ligne}L100,28L0,28Z" fill="var(--accent)" opacity=".12"/>
-		<path d="${ligne}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`
+		<path d="${ligne}" fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+		<span class="curseur" hidden></span><span class="bulle" hidden></span></div>
+		<div class="detail-courbe">Sur ${heures} h : min ${nb(creux.v, d)}${unite} · moy. ${nb(moyenne, d)}${unite} · max ${nb(pic.v, d)}${unite} à ${heure(pic.t)}</div>`
 }
 
 function stat(libelle, valeur, unite, options = {}) {
-	return `<div class="stat ${options.alerte ? 'attention' : ''}"><div class="libelle">${libelle}</div>
-		<div class="valeur">${valeur}${unite ? `<small>${unite}</small>` : ''}</div>${options.courbe ?? ''}</div>`
+	const ouvert = options.cle && courbesOuvertes.has(options.cle)
+	return `<div class="stat ${options.alerte ? 'attention' : ''}${options.courbe?.includes('class="courbe"') ? ' avec-courbe' : ''}${ouvert ? ' deplie' : ''}" ${options.cle ? `data-courbe="${esc(options.cle)}"` : ''}><div class="libelle">${libelle}</div>
+		<div class="valeur">${valeur}${unite ? `<small>${unite}</small>` : ''}</div>${options.sous ?? ''}${options.courbe ?? ''}</div>`
 }
+
+function pointCourbe(zone, evenement) {
+	const serie = JSON.parse(zone.dataset.serie)
+	const rect = zone.getBoundingClientRect()
+	const x = Math.min(1, Math.max(0, (evenement.clientX - rect.left) / rect.width))
+	const t = serie[0][0] + x * (serie.at(-1)[0] - serie[0][0])
+	const [tp, v] = serie.reduce((a, p) => (Math.abs(p[0] - t) < Math.abs(a[0] - t) ? p : a))
+	const xp = (tp - serie[0][0]) / (serie.at(-1)[0] - serie[0][0] || 1)
+	const curseur = zone.querySelector('.curseur')
+	const bulle = zone.querySelector('.bulle')
+	curseur.hidden = bulle.hidden = false
+	curseur.style.left = `${xp * 100}%`
+	bulle.textContent = `${heure(tp)} · ${nb(v, Number(zone.dataset.decimales))}${zone.dataset.unite}`
+	bulle.style.left = `${Math.min(Math.max(xp * 100, 18), 82)}%`
+}
+
+contenu.addEventListener('pointermove', (evenement) => {
+	const zone = evenement.target.closest('.courbe')
+	if (zone) pointCourbe(zone, evenement)
+})
+contenu.addEventListener('pointerdown', (evenement) => {
+	const zone = evenement.target.closest('.courbe')
+	if (zone) pointCourbe(zone, evenement)
+})
+contenu.addEventListener(
+	'pointerleave',
+	(evenement) => {
+		const zone = evenement.target.closest?.('.courbe')
+		if (!zone) return
+		for (const el of zone.querySelectorAll('.curseur, .bulle')) el.hidden = true
+	},
+	true,
+)
+contenu.addEventListener('click', (evenement) => {
+	const carte = evenement.target.closest('.stat.avec-courbe')
+	if (!carte) return
+	const cle = carte.dataset.courbe
+	const ouvert = carte.classList.toggle('deplie')
+	if (cle) ouvert ? courbesOuvertes.add(cle) : courbesOuvertes.delete(cle)
+})
 
 const serie = (historique, cle, champ) => historique.map((p) => ({t: p.t, v: p[cle]?.[champ] ?? null}))
 
@@ -258,16 +312,20 @@ function carteServeur(c, historique) {
 		.join(' · ')
 
 	const stats = []
-	if (m.cpu != null) stats.push(stat('Processeur', nb(m.cpu), '%', {courbe: courbe(serie(historique, c.cle, 'cpu'), 100)}))
+	if (m.cpu != null)
+		stats.push(stat('Processeur', nb(m.cpu), '%', {cle: `${c.cle}-cpu`, courbe: courbe(serie(historique, c.cle, 'cpu'), 100, {unite: '\u00a0%'})}))
 	if (m.temperature != null)
-		stats.push(stat('Température', nb(m.temperature), '°C', {courbe: courbe(serie(historique, c.cle, 'temperature'), 100)}))
+		stats.push(stat('Température', nb(m.temperature), '°C', {cle: `${c.cle}-temperature`, courbe: courbe(serie(historique, c.cle, 'temperature'), 100, {unite: '\u00a0°C'})}))
 	if (m.memoire != null)
 		stats.push(
 			stat('Mémoire', nb(m.memoire), '%', {
-				courbe: m.memoire_go != null ? `<div class="discret" style="font-size:12px">${nb(m.memoire_go, 1)} / ${nb(m.memoire_total_go, 0)} Go</div>` : courbe(serie(historique, c.cle, 'memoire'), 100),
+				cle: `${c.cle}-memoire`,
+				sous: m.memoire_go != null ? `<div class="discret" style="font-size:12px">${nb(m.memoire_go, 1)} / ${nb(m.memoire_total_go, 0)} Go</div>` : '',
+				courbe: courbe(serie(historique, c.cle, 'memoire'), 100, {unite: '\u00a0%'}),
 			}),
 		)
-	if (m.watts != null) stats.push(stat('Consommation CPU', nb(m.watts, 1), 'W'))
+	if (m.watts != null)
+		stats.push(stat('Consommation CPU', nb(m.watts, 1), 'W', {cle: `${c.cle}-watts`, courbe: courbe(serie(historique, c.cle, 'watts'), null, {unite: '\u00a0W', decimales: 1})}))
 
 	const disques = (m.disques ?? [])
 		.map(
@@ -404,7 +462,7 @@ function cartePihole(c, historique) {
 		return `<section class="carte erreur">${entete(c)}<p class="erreur-texte">${esc(c.alertes[0]?.texte)}</p></section>`
 	const sous = m.blocage === 'enabled' ? 'Blocage actif' : m.blocage ? `Blocage : ${esc(m.blocage)}` : ''
 	return `<section class="carte ${c.etat}">${entete(c, sous)}<div class="stats">
-		${stat('Requêtes (24 h)', nb(m.requetes), '', {courbe: courbe(serie(historique, 'pihole', 'requetes'))})}
+		${stat('Requêtes (24 h)', nb(m.requetes), '', {cle: 'pihole-requetes', courbe: courbe(serie(historique, 'pihole', 'requetes'))})}
 		${stat('Bloquées', nb(m.pct_bloquees, 1), '%', {courbe: `<div class="discret" style="font-size:12px">${nb(m.bloquees)} requêtes</div>`})}
 		${stat('Clients actifs', nb(m.clients), '')}
 		${stat('Domaines bloqués', nb(m.domaines_bloques), '')}
