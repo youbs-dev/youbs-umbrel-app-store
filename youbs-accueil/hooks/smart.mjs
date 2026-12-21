@@ -1,8 +1,11 @@
 // Service « smart » : lit l'etat SMART de chaque disque avec smartctl, toutes les 30 minutes,
 // et l'ecrit dans /data/smart.json pour le serveur principal. Il tourne dans un conteneur a part,
 // le seul de l'app qui a acces aux disques (smartctl doit lire les peripheriques bruts).
+// Il sert aussi sur le NAS ZimaOS, seul dans un conteneur : avec SMART_PORT, il publie en
+// HTTP l'etat SMART, le contenu de /proc/mdstat (RAID) et la consommation du processeur.
 import {execFile} from 'node:child_process'
-import {readFileSync, renameSync, writeFileSync} from 'node:fs'
+import {createServer} from 'node:http'
+import {existsSync, readFileSync, renameSync, writeFileSync} from 'node:fs'
 
 const DONNEES = process.env.DATA_DIR ?? '/data'
 const PERIODE_MS = Number(process.env.SMART_PERIODE_MS ?? 30 * 60_000)
@@ -96,3 +99,30 @@ function puissance() {
 }
 puissance()
 setInterval(() => avant !== false && puissance(), 15_000)
+
+const PORT = Number(process.env.SMART_PORT ?? 0)
+if (PORT) {
+	const lireJson = (fichier) => {
+		try {
+			return JSON.parse(readFileSync(`${DONNEES}/${fichier}`, 'utf8'))
+		} catch {
+			return null
+		}
+	}
+	createServer((requete, reponse) => {
+		if (requete.url !== '/') {
+			reponse.statusCode = 404
+			return reponse.end()
+		}
+		const smart = lireJson('smart.json')
+		reponse.setHeader('content-type', 'application/json; charset=utf-8')
+		reponse.end(
+			JSON.stringify({
+				t: smart?.t ?? null,
+				disques: smart?.disques ?? null,
+				mdstat: existsSync('/proc/mdstat') ? readFileSync('/proc/mdstat', 'utf8') : null,
+				puissance: lireJson('puissance.json'),
+			}),
+		)
+	}).listen(PORT, () => console.log(`État SMART publié sur le port ${PORT}`))
+}

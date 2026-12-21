@@ -287,10 +287,21 @@ export async function zimaos(config, s) {
 		}
 		// Glances donne « 12 days, 4:03:11 » : converti en secondes.
 		const u = typeof uptime === 'string' ? uptime.match(/(?:(\d+) days?, )?(\d+):(\d+):(\d+)/) : null
-		const sante = santeGlances(raid, smart)
-		mesures.sante = sante.disques
-		mesures.raid = sante.raid
-		if (!sante.disques) mesures.sante_info = 'SMART non disponible : activer le plugin smart de Glances'
+		// Sante des disques : le conteneur SMART d'Accueil sur le NAS s'il est configure, sinon Glances.
+		const serviceSmart = config.sante ? await json(config.sante.replace(/\/?$/, '/')).catch((e) => ({erreur: e.message})) : null
+		if (serviceSmart && !serviceSmart.erreur) {
+			mesures.sante = serviceSmart.disques
+			mesures.raid = serviceSmart.mdstat ? lireMdstat(serviceSmart.mdstat) : null
+			if (serviceSmart.puissance && Date.now() - serviceSmart.puissance.t < 60_000) mesures.watts = serviceSmart.puissance.watts
+			if (!serviceSmart.disques) mesures.sante_info = 'Lecture SMART pas encore disponible'
+		} else {
+			const sante = santeGlances(raid, smart)
+			mesures.sante = sante.disques?.length ? sante.disques : null
+			mesures.raid = sante.raid?.length ? sante.raid : null
+			mesures.sante_info = serviceSmart?.erreur
+				? `Conteneur SMART du NAS injoignable : ${serviceSmart.erreur}`
+				: mesures.sante ? null : 'SMART non disponible : installer le conteneur SMART d\'Accueil sur le NAS'
+		}
 		if (u) mesures.uptime_s = Number(u[1] ?? 0) * 86400 + Number(u[2]) * 3600 + Number(u[3]) * 60 + Number(u[4])
 
 		const masques = new Set(config.conteneurs_masques ?? [])
