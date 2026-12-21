@@ -36,3 +36,18 @@ services:
       - /tmp
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+
+  # Lecture SMART des disques. Seul conteneur de l'app avec acces aux disques :
+  # smartctl doit lire les peripheriques bruts, ce qui demande le mode privilegie.
+  # Il n'ouvre aucun port et n'ecrit que smart.json dans le dossier de donnees.
+  smart:
+    image: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    restart: unless-stopped
+    init: true
+    privileged: true
+    command: ["sh", "-c", "apk add --no-cache smartmontools >/dev/null && exec node /app/smart.mjs"]
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ${APP_DATA_DIR}/hooks:/app:ro
+      - ${APP_DATA_DIR}/data:/data

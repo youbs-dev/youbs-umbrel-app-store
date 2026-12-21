@@ -22,6 +22,11 @@ description: >-
   la clé d'API d'Uptime Kuma. Les modifications sont prises en compte sans redémarrer.
 
 
+  Santé des disques : un petit service à part lit l'état SMART de chaque disque toutes les 30 minutes (il
+  est en mode privilégié, car smartctl doit lire les disques directement). Le RAID logiciel (mdadm) est lu
+  dans /proc/mdstat. Sur ZimaOS, activer les plugins smart et raid de Glances.
+
+
   La consommation du processeur vient du compteur Intel RAPL et demande un processeur Intel.
 developer: youbs
 website: https://github.com/youbs-dev/youbs-umbrel-app-store

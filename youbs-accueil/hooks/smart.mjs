@@ -1,0 +1,75 @@
+// Service « smart » : lit l'etat SMART de chaque disque avec smartctl, toutes les 30 minutes,
+// et l'ecrit dans /data/smart.json pour le serveur principal. Il tourne dans un conteneur a part,
+// le seul de l'app qui a acces aux disques (smartctl doit lire les peripheriques bruts).
+import {execFile} from 'node:child_process'
+import {renameSync, writeFileSync} from 'node:fs'
+
+const DONNEES = process.env.DATA_DIR ?? '/data'
+const PERIODE_MS = Number(process.env.SMART_PERIODE_MS ?? 30 * 60_000)
+
+// smartctl rend un code de sortie non nul des qu'un indicateur est leve (bits d'etat) :
+// on lit quand meme sa sortie JSON.
+const smartctl = (args) =>
+	new Promise((resoudre) =>
+		execFile('smartctl', ['-j', ...args], {timeout: 60_000}, (_erreur, stdout) => {
+			try {
+				resoudre(JSON.parse(stdout))
+			} catch {
+				resoudre(null)
+			}
+		}),
+	)
+
+const attribut = (r, id) => r.ata_smart_attributes?.table?.find((a) => a.id === id)?.raw?.value ?? null
+
+function resumer(r, peripherique) {
+	const problemes = []
+	const passe = r.smart_status?.passed
+	if (passe === false) problemes.push('SMART signale une défaillance imminente')
+
+	const realloues = attribut(r, 5)
+	const enAttente = attribut(r, 197)
+	const illisibles = attribut(r, 198)
+	if (realloues > 0) problemes.push(`${realloues} secteur(s) réalloué(s)`)
+	if (enAttente > 0) problemes.push(`${enAttente} secteur(s) en attente`)
+	if (illisibles > 0) problemes.push(`${illisibles} secteur(s) illisible(s)`)
+
+	const nvme = r.nvme_smart_health_information_log
+	if (nvme) {
+		if (nvme.critical_warning) problemes.push(`alerte critique NVMe (${nvme.critical_warning})`)
+		if (nvme.media_errors > 0) problemes.push(`${nvme.media_errors} erreur(s) de support`)
+		if (nvme.percentage_used >= 90) problemes.push(`usure à ${nvme.percentage_used} %`)
+	}
+
+	return {
+		peripherique: peripherique.name,
+		modele: r.model_name ?? r.scsi_model_name ?? peripherique.name,
+		serie: r.serial_number ?? null,
+		type: nvme ? 'NVMe' : r.rotation_rate > 0 ? 'HDD' : 'SSD',
+		etat: passe === false ? 'erreur' : problemes.length ? 'attention' : passe === true ? 'ok' : 'inconnu',
+		temperature: r.temperature?.current ?? null,
+		heures: r.power_on_time?.hours ?? null,
+		usure_pct: nvme?.percentage_used ?? null,
+		problemes,
+	}
+}
+
+async function lire() {
+	const scan = await smartctl(['--scan-open'])
+	const disques = []
+	for (const peripherique of scan?.devices ?? []) {
+		const r = await smartctl(['-H', '-A', '-i', '-d', peripherique.type, peripherique.name])
+		if (!r) continue
+		if (r.smart_support && r.smart_support.available === false) {
+			disques.push({peripherique: peripherique.name, modele: r.model_name ?? peripherique.name, etat: 'inconnu', problemes: ['SMART non pris en charge']})
+			continue
+		}
+		disques.push(resumer(r, peripherique))
+	}
+	writeFileSync(`${DONNEES}/smart.json.tmp`, JSON.stringify({t: Date.now(), disques}))
+	renameSync(`${DONNEES}/smart.json.tmp`, `${DONNEES}/smart.json`)
+	console.log(`SMART : ${disques.length} disque(s) lu(s)`)
+}
+
+await lire().catch((e) => console.error(`SMART : ${e.message}`))
+setInterval(() => lire().catch((e) => console.error(`SMART : ${e.message}`)), PERIODE_MS)

@@ -153,11 +153,95 @@ export function umbrel(config, s) {
 	}
 
 	mesures.disques = essayer(disquesHote) ?? essayer(disqueDonnees) ?? []
+	const sante = santeLocale()
+	mesures.sante = sante.disques
+	mesures.raid = sante.raid
+	mesures.sante_info = sante.info
 
 	const uptime = essayer(() => Number(lire(`${PROC}/uptime`).split(' ')[0]))
 	if (uptime != null) mesures.uptime_s = uptime
 
-	return carte({nom, lien: config.lien, mesures, alertes: seuils(nom, mesures, s)})
+	return carte({nom, lien: config.lien, mesures, alertes: [...seuils(nom, mesures, s), ...alertesSante(nom, mesures)]})
+}
+
+// ---------- Sante des disques (SMART et RAID) ----------
+
+// RAID logiciel Linux (mdadm), lu dans /proc/mdstat de l'hote.
+export function lireMdstat(texte) {
+	const grappes = []
+	let courante = null
+	for (const ligne of texte.split('\n')) {
+		const entete = ligne.match(/^(md\w+)\s*:\s*(\S+)\s+(?:\(\S+\)\s+)?(raid\d+|linear|raid10)?\s*(.*)$/)
+		if (entete) {
+			courante = {nom: entete[1], actif: entete[2] === 'active', niveau: entete[3] ?? null, membres: entete[4].split(/\s+/).filter(Boolean).map((m) => m.replace(/\[\d+\]/, ''))}
+			grappes.push(courante)
+			continue
+		}
+		if (!courante) continue
+		const etat = ligne.match(/\[(\d+)\/(\d+)\]\s+\[([U_]+)\]/)
+		if (etat) Object.assign(courante, {prevus: Number(etat[1]), presents: Number(etat[2]), carte: etat[3]})
+		const reconstruction = ligne.match(/(recovery|resync|reshape|check)\s*=\s*([\d.]+)%/)
+		if (reconstruction) courante.reconstruction = {type: reconstruction[1], pct: Number(reconstruction[2])}
+	}
+	return grappes.map((g) => ({
+		...g,
+		etat: !g.actif || (g.presents != null && g.presents < g.prevus) ? 'erreur' : g.reconstruction ? 'attention' : 'ok',
+		membres_hs: g.membres.filter((m) => m.includes('(F)')).map((m) => m.replace('(F)', '')),
+	}))
+}
+
+function santeLocale() {
+	const resultat = {disques: null, raid: null, info: null}
+	const smart = essayer(() => JSON.parse(lire(`${DONNEES}/smart.json`)))
+	if (smart) {
+		resultat.disques = smart.disques
+		if (Date.now() - smart.t > 2 * 3600_000) resultat.info = 'Dernière lecture SMART il y a plus de 2 h'
+	} else resultat.info = 'Lecture SMART pas encore disponible'
+	const mdstat = essayer(() => lire(`${HOTE}/proc/mdstat`))
+	if (mdstat) resultat.raid = lireMdstat(mdstat)
+	return resultat
+}
+
+function alertesSante(nom, mesures) {
+	const alertes = []
+	for (const d of mesures.sante ?? []) {
+		if (d.etat === 'erreur' || d.etat === 'attention')
+			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.modele} (${d.peripherique}) : ${d.problemes.join(', ')}`})
+	}
+	for (const g of mesures.raid ?? []) {
+		if (g.etat === 'erreur')
+			alertes.push({niveau: 'erreur', texte: `${nom} : RAID ${g.nom} dégradé${g.membres_hs?.length ? ` (${g.membres_hs.join(', ')} en panne)` : ''}`})
+		else if (g.reconstruction)
+			alertes.push({niveau: 'attention', texte: `${nom} : RAID ${g.nom} en reconstruction, ${g.reconstruction.pct} %`})
+	}
+	return alertes
+}
+
+// Glances : plugin raid (format pymdstat) et plugin smart, s'ils sont actifs sur le NAS.
+function santeGlances(raid, smart) {
+	const grappes = raid && typeof raid === 'object' && !Array.isArray(raid)
+		? Object.entries(raid).map(([nomGrappe, g]) => {
+				const prevus = Number(g.available ?? 0)
+				const presents = Number(g.used ?? 0)
+				const carteRaid = g.config ?? null
+				const degrade = g.status !== 'active' || presents < prevus || (carteRaid ?? '').includes('_')
+				return {nom: nomGrappe, niveau: g.type ?? null, actif: g.status === 'active', prevus, presents, carte: carteRaid,
+					membres: Object.keys(g.components ?? {}), membres_hs: [], etat: degrade ? 'erreur' : 'ok'}
+			})
+		: null
+	const disques = smart && typeof smart === 'object' && !Array.isArray(smart)
+		? Object.entries(smart).map(([peripherique, d]) => {
+				const attributs = Object.values(d).filter((a) => a && typeof a === 'object')
+				const brut = (nomAttr) => Number(attributs.find((a) => a.name === nomAttr)?.raw ?? 0)
+				const problemes = []
+				if (brut('Reallocated_Sector_Ct') > 0) problemes.push(`${brut('Reallocated_Sector_Ct')} secteur(s) réalloué(s)`)
+				if (brut('Current_Pending_Sector') > 0) problemes.push(`${brut('Current_Pending_Sector')} secteur(s) en attente`)
+				if (brut('Offline_Uncorrectable') > 0) problemes.push(`${brut('Offline_Uncorrectable')} secteur(s) illisible(s)`)
+				return {peripherique, modele: d.DeviceName ?? peripherique, etat: problemes.length ? 'attention' : 'ok',
+					temperature: brut('Temperature_Celsius') || null, heures: brut('Power_On_Hours') || null, problemes}
+			})
+		: null
+	return {raid: grappes, disques}
 }
 
 // ---------- ZimaOS : via Glances ----------
@@ -175,6 +259,7 @@ export async function zimaos(config, s) {
 			json(`${base}/uptime`).catch(() => null),
 			json(`${base}/containers`).catch(() => null),
 		])
+		const [raid, smart] = await Promise.all([json(`${base}/raid`).catch(() => null), json(`${base}/smart`).catch(() => null)])
 		const temperatures = sensors.filter((c) => c.type === 'temperature_core' && typeof c.value === 'number')
 		const mesures = {
 			cpu: cpu.total,
@@ -188,6 +273,10 @@ export async function zimaos(config, s) {
 		}
 		// Glances donne « 12 days, 4:03:11 » : converti en secondes.
 		const u = typeof uptime === 'string' ? uptime.match(/(?:(\d+) days?, )?(\d+):(\d+):(\d+)/) : null
+		const sante = santeGlances(raid, smart)
+		mesures.sante = sante.disques
+		mesures.raid = sante.raid
+		if (!sante.disques) mesures.sante_info = 'SMART non disponible : activer le plugin smart de Glances'
 		if (u) mesures.uptime_s = Number(u[1] ?? 0) * 86400 + Number(u[2]) * 3600 + Number(u[3]) * 60 + Number(u[4])
 
 		const masques = new Set(config.conteneurs_masques ?? [])
@@ -201,7 +290,7 @@ export async function zimaos(config, s) {
 				cpu: c.cpu_percent ?? c.cpu?.total ?? null,
 				memoire_mo: (c.memory_usage ?? c.memory?.usage ?? 0) / 1e6,
 			}))
-		const alertes = seuils(nom, mesures, s)
+		const alertes = [...seuils(nom, mesures, s), ...alertesSante(nom, mesures)]
 		const STATUTS = {exited: 'arrêté', dead: 'mort', restarting: 'redémarre en boucle', paused: 'en pause', created: 'jamais démarré'}
 		for (const service of services ?? []) {
 			service.statut = STATUTS[service.statut] ?? service.statut

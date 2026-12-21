@@ -204,7 +204,48 @@ function carteServeur(c, historique, liens) {
 
 	return `<section class="carte ${c.etat}">${entete(c, sous)}
 		${stats.length ? `<div class="stats">${stats.join('')}</div>` : ''}
-		${disques}${ha}${blocServices(c, liens)}</section>`
+		${disques}${blocSante(c)}${ha}${blocServices(c, liens)}</section>`
+}
+
+function blocSante(c) {
+	const m = c.mesures ?? {}
+	const disques = m.sante ?? []
+	const raid = m.raid ?? []
+	if (!disques.length && !raid.length)
+		return m.sante_info ? `<div class="discret" style="font-size:12px">Santé des disques : ${esc(m.sante_info)}</div>` : ''
+	const ennuis = [...disques, ...raid].filter((x) => x.etat === 'erreur' || x.etat === 'attention').length
+	const lignesRaid = raid
+		.map((g) => {
+			const detail = [
+				g.niveau && esc(g.niveau.toUpperCase()),
+				g.prevus != null && `${g.presents}/${g.prevus} disques`,
+				g.carte && `[${esc(g.carte)}]`,
+				g.reconstruction && `${esc(g.reconstruction.type)} ${nb(g.reconstruction.pct, 1)} %`,
+			]
+				.filter(Boolean)
+				.join(' · ')
+			return `<li><span class="point ${g.etat}"></span><span class="nom">RAID ${esc(g.nom)}</span><span class="info">${detail}</span></li>`
+		})
+		.join('')
+	const lignesDisques = disques
+		.map((d) => {
+			const detail = [
+				d.type && esc(d.type),
+				d.temperature != null && `${nb(d.temperature)} °C`,
+				d.heures != null && `${nb(d.heures / 24 / 365, 1)} an(s)`,
+				d.usure_pct != null && `usure ${nb(d.usure_pct)} %`,
+			]
+				.filter(Boolean)
+				.join(' · ')
+			const probleme = d.problemes?.length ? `<div class="probleme">${esc(d.problemes.join(', '))}</div>` : ''
+			return `<li><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.peripherique)}">${esc(d.modele)}${probleme}</span><span class="info">${detail}</span></li>`
+		})
+		.join('')
+	return `<details data-cle="sante-${c.cle}" ${ennuis ? 'open' : ''}>
+		<summary>Santé des disques <span class="compte">${ennuis ? `<span style="color:var(--attention)">${ennuis} à surveiller</span> · ` : ''}${disques.length} disque(s)${raid.length ? `, ${raid.length} RAID` : ''}</span></summary>
+		<ul class="services">${lignesRaid}${lignesDisques}</ul>
+		${m.sante_info ? `<div class="discret" style="font-size:12px">${esc(m.sante_info)}</div>` : ''}
+	</details>`
 }
 
 function blocServices(c, liens) {
