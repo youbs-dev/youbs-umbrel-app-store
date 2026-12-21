@@ -4,7 +4,7 @@ name: Lab Inventory
 tagline: Inventoriez vos composants électroniques en les prenant en photo
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/src/lab-inventory/icon.svg
 category: files
-version: "0.9.3"
+version: "0.9.4"
 port: 8765
 description: >-
   Prenez un composant en photo depuis votre smartphone : l'IA (Claude) l'identifie,
@@ -21,8 +21,8 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/src/lab-inve
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Catégories plus homogènes : l'IA suit des règles précises (cartes Arduino, ESP et Pico en Microcontrôleur,
-  modules à relais en Relais, écrans en Afficheur, etc.).
+  Noms plus homogènes : l'IA nomme les composants sous la forme « Type Modèle (précision) »,
+  en 50 caractères au plus, avec toujours le même mot pour un même type d'objet.
 dependencies: []
 path: ""
 defaultUsername: ""

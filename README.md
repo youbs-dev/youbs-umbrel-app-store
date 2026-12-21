@@ -11,7 +11,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Bambuddy | `youbs-bambuddy` | 1.2.5.7 |
 | Rclone Seedbox | `youbs-rclone` | 1.75.1.3 |
 | wger | `youbs-wger` | 2.7 |
-| Lab Inventory | `youbs-lab-inventory` | 0.9.3 |
+| Lab Inventory | `youbs-lab-inventory` | 0.9.4 |
 | Headscale (+ Headplane) | `youbs-headscale` | 0.29.4 |
 | Tailscale (Headscale) | `youbs-tailscale` | 1.102.5 |
 | Pi-hole (eno1) | `youbs-pihole` | 2026.09.0.1 |
@@ -27,7 +27,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | UniFi Network | `youbs-unifi` | 10.6.109.2 |
 | Pingvin Share X | `youbs-pingvin-share-x` | 2.1.1 |
 | File Browser (partage) | `youbs-filebrowser` | 2.63.23 |
-| Overlook | `youbs-overlook` | 0.8.1.1 |
+| Overlook | `youbs-overlook` | 0.9.0 |
 | HolyArrs | `youbs-holyarrs` | 1.3.27 |
 | Valet | `youbs-valet` | 0.9.0 |
 | Bield | `youbs-bield` | 0.8.1 |
