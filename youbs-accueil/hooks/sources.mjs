@@ -117,7 +117,38 @@ function disquesHote() {
 		})
 	}
 	if (!disques.length) throw new Error('aucun disque trouvé')
-	return disques.sort((a, b) => a.externe - b.externe || b.total_go - a.total_go)
+	return fusionnerParDisque(disques).sort((a, b) => a.externe - b.externe || b.total_go - a.total_go)
+}
+
+// Disque physique d'une partition : nvme0n1p2 -> nvme0n1, mmcblk0p8 -> mmcblk0, sdb1 -> sdb.
+const disquePhysique = (peripherique) =>
+	/\/(nvme\d+n\d+|mmcblk\d+)p\d+$/.test(peripherique) ? peripherique.replace(/p\d+$/, '') : /\/[shv]d[a-z]+\d+$/.test(peripherique) ? peripherique.replace(/\d+$/, '') : peripherique
+
+// umbrelOS decoupe son disque en plusieurs partitions (system, data...) : on n'affiche qu'une
+// barre par disque physique, avec le remplissage cumule. Le nom de la partition principale
+// (la plus grande) est garde, « Système » si le disque porte aussi le systeme.
+function fusionnerParDisque(volumes) {
+	const parDisque = new Map()
+	for (const v of volumes) {
+		const cle = disquePhysique(v.peripherique)
+		if (!parDisque.has(cle)) parDisque.set(cle, [])
+		parDisque.get(cle).push(v)
+	}
+	return [...parDisque.values()].map((parties) => {
+		if (parties.length === 1) return parties[0]
+		parties.sort((a, b) => b.total_go - a.total_go)
+		const total = parties.reduce((n, v) => n + v.total_go, 0)
+		const utilise = parties.reduce((n, v) => n + (v.pct / 100) * v.total_go, 0)
+		const systeme = parties.some((v) => v.chemin === '/' || /^system$/i.test(v.nom))
+		return {
+			...parties[0],
+			nom: systeme ? 'Système' : parties[0].nom,
+			chemin: parties.map((v) => v.chemin).join(', '),
+			pct: (100 * utilise) / total,
+			total_go: total,
+			parties: parties.map(({nom, chemin, pct, total_go}) => ({nom, chemin, pct, total_go})),
+		}
+	})
 }
 
 let cpuAvant = essayer(tempsCpu)
