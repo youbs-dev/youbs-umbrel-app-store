@@ -1,0 +1,27 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-cpu-widget_server_1
+      APP_PORT: 3000
+
+  server:
+    image: node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    restart: unless-stopped
+    init: true
+    # Root : le compteur d'energie energy_uj n'est lisible que par root.
+    # Le conteneur n'a par ailleurs aucun droit particulier et n'ecrit rien.
+    user: "0:0"
+    command: ["node", "/app/serveur.mjs"]
+    environment:
+      TZ: Europe/Paris
+    volumes:
+      - ${APP_DATA_DIR}/hooks/serveur.mjs:/app/serveur.mjs:ro
+      # Compteur Intel RAPL. Docker masque ce dossier a son emplacement normal
+      # dans les conteneurs, d'ou le montage ailleurs que dans /sys.
+      - /sys/devices/virtual/powercap/intel-rapl:/host/rapl:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

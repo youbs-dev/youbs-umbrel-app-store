@@ -33,6 +33,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Bield | `youbs-bield` | 0.8.1 |
 | Staaash | `youbs-staaash` | 2.1.0 |
 | Homepage | `youbs-homepage` | 2.10.0 |
+| Widget CPU | `youbs-cpu-widget` | 1.0.0 |
 
 ## Ajouter ce store dans Umbrel
 
