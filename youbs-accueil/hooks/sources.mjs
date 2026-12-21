@@ -1,7 +1,8 @@
 // Lecture de l'etat de chaque source. Chaque fonction renvoie une carte :
 // {etat: 'ok' | 'attention' | 'erreur', mesures: {...}, alertes: [{niveau, texte}], ...}
 // Une source injoignable renvoie une carte en erreur au lieu de lever une exception.
-import {readFileSync, readdirSync, realpathSync, statfsSync} from 'node:fs'
+import {existsSync, readFileSync, readdirSync, realpathSync, statfsSync} from 'node:fs'
+import {load} from './js-yaml.mjs'
 
 const HWMON = process.env.HWMON_DIR ?? '/sys/class/hwmon'
 const PROC = process.env.PROC_DIR ?? '/proc'
@@ -286,6 +287,13 @@ function santeLocale() {
 	return grouperRaid(resultat)
 }
 
+// Version lisible dans le nom d'image d'un conteneur (« linuxserver/jellyfin:10.10.3 » -> 10.10.3)
+function versionImage(image) {
+	const nom = Array.isArray(image) ? image[0] : image
+	const tag = typeof nom === 'string' ? nom.split('@')[0].match(/:([^/:]+)$/)?.[1] : null
+	return tag && !/^(latest|stable|main|master|release)$/i.test(tag) ? tag : null
+}
+
 // Peripheriques SMART possibles pour un membre de RAID :
 // sdb1 -> /dev/sdb, nvme2n1 ou nvme2n1p1 -> /dev/nvme2 (controleur, nom donne par smartctl) ou /dev/nvme2n1.
 function peripheriquesMembre(membre) {
@@ -459,6 +467,7 @@ export async function zimaos(config, s) {
 				statut: c.status,
 				cpu: c.cpu_percent ?? c.cpu?.total ?? null,
 				memoire_mo: (c.memory_usage ?? c.memory?.usage ?? 0) / 1e6,
+				version: versionImage(c.image),
 			}))
 		occupationRaid(mesures)
 		const alertes = [...seuils(nom, mesures, s), ...alertesSante(nom, mesures)]
@@ -471,6 +480,60 @@ export async function zimaos(config, s) {
 	} catch (erreur) {
 		return enErreur(nom, erreur, {lien: config.lien})
 	}
+}
+
+// ---------- Applications d'Umbrel : version installee et version du store ----------
+// Umbrel garde une copie locale de chaque store d'apps (app-stores/) : on compare la version
+// de chaque app installee (app-data/<id>/umbrel-app.yml) a celle de son store, sans appel exterieur.
+const UMBREL = process.env.UMBREL_HOTE ?? `${HOTE}/home/umbrel/umbrel`
+let cacheApps = {t: 0, apps: null}
+
+function manifeste(chemin) {
+	const m = essayer(() => load(readFileSync(chemin, 'utf8')))
+	return m && typeof m === 'object' ? m : null
+}
+
+export function applicationsUmbrel() {
+	if (Date.now() - cacheApps.t < 5 * 60_000) return cacheApps.apps
+	let apps = null
+	try {
+		const stores = essayer(() => readdirSync(`${UMBREL}/app-stores`)) ?? []
+		apps = []
+		for (const id of readdirSync(`${UMBREL}/app-data`)) {
+			const installe = manifeste(`${UMBREL}/app-data/${id}/umbrel-app.yml`)
+			if (!installe?.version) continue
+			let nouvelle = null
+			for (const store of stores) {
+				const chemin = `${UMBREL}/app-stores/${store}/${id}/umbrel-app.yml`
+				if (!existsSync(chemin)) continue
+				const disponible = manifeste(chemin)
+				if (disponible?.version && String(disponible.version) !== String(installe.version)) nouvelle = String(disponible.version)
+				break
+			}
+			apps.push({id, nom: installe.name ?? id, version: String(installe.version), nouvelle, port: installe.port ?? null})
+		}
+	} catch (erreur) {
+		console.error(`Applications Umbrel illisibles : ${erreur.message}`)
+	}
+	cacheApps = {t: Date.now(), apps}
+	return apps
+}
+
+// Fusionne les apps d'un serveur et les moniteurs Uptime Kuma : un moniteur est rattache a l'app
+// dont le port apparait dans son adresse, ou dont le nom est le meme.
+export function fusionnerApplications(apps, moniteurs) {
+	const simple = (t) => String(t ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
+	const liste = (apps ?? []).map((a) => ({...a}))
+	const restants = []
+	for (const m of moniteurs ?? []) {
+		const port = (m.url ?? '').match(/:(\d+)(\/|$)/)?.[1]
+		const app =
+			liste.find((a) => !a.surveillance && port && String(a.port) === port) ??
+			liste.find((a) => !a.surveillance && simple(a.nom) === simple(m.nom))
+		if (app) app.surveillance = m
+		else restants.push(m)
+	}
+	return [...liste, ...restants.map((m) => ({nom: m.nom, surveillance: m}))]
 }
 
 // ---------- Home Assistant : API REST ----------
@@ -565,6 +628,15 @@ export async function homeassistant(config) {
 		const majs = etats
 			.filter((e) => e.entity_id.startsWith('update.') && e.state === 'on')
 			.map((e) => e.attributes.friendly_name ?? e.entity_id)
+		// Entites de mise a jour : Home Assistant, ses modules complementaires, certaines integrations
+		const applications = etats
+			.filter((e) => e.entity_id.startsWith('update.') && e.attributes.installed_version)
+			.map((e) => ({
+				nom: (e.attributes.title || e.attributes.friendly_name || e.entity_id).replace(/\s+(update|mise à jour)$/i, '').replace(/^mise à jour\s+(de\s+)?/i, ''),
+				version: String(e.attributes.installed_version),
+				nouvelle: e.state === 'on' && e.attributes.latest_version ? String(e.attributes.latest_version) : null,
+				en_cours: e.attributes.in_progress === true || Number.isFinite(e.attributes.in_progress),
+			}))
 		const seuilPile = config.pile_faible ?? 20
 		const piles = etats
 			.filter((e) => e.attributes.device_class === 'battery' && Number(e.state) < seuilPile)
@@ -588,7 +660,7 @@ export async function homeassistant(config) {
 		if (majs.length) alertes.push({niveau: 'attention', texte: `${nom} : ${majs.length} mise(s) à jour en attente`})
 		if (piles.length) alertes.push({niveau: 'attention', texte: `${nom} : ${piles.length} pile(s) faible(s)`})
 		if (sauvegarde?.probleme) alertes.push({niveau: sauvegarde.etat, texte: `${nom} : sauvegarde, ${sauvegarde.probleme}`})
-		return carte({nom, lien: config.url, mesures, alertes})
+		return carte({nom, lien: config.url, mesures, alertes, applications})
 	} catch (erreur) {
 		return enErreur(nom, erreur, {lien: config.url})
 	}

@@ -23,6 +23,8 @@ services:
       DATA_DIR: /data
       # Etat du boitier RAID Orico, ecrit par l'app PSMQTT (via la racine de l'hote montee sur /host)
       ORICO_ETAT: /host${UMBREL_ROOT}/app-data/youbs-psmqtt/data/etat/orico.json
+      # Dossier d'Umbrel vu depuis /host : versions des apps installees et copies locales des stores
+      UMBREL_HOTE: /host${UMBREL_ROOT}
     extra_hosts:
       # Pour joindre Pi-hole, qui tourne sur le reseau de l'hote
       - "host.docker.internal:host-gateway"
