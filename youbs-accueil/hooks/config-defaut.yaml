@@ -38,6 +38,9 @@ infrastructure:
     sauvegardes:
       alerte_h: 48
       alerte_manuelle_j: 30
+      # Dossier des sauvegardes d'applications, un sous-dossier par application (vide : desactive)
+      applications: /media/Storage/Backup/Appli
+      alerte_applications_j: 8
 
   # Home Assistant : jeton longue duree (Profil > Securite > Jetons d'acces longue duree)
   homeassistant:

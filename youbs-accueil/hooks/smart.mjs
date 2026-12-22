@@ -293,6 +293,56 @@ async function sauvegardesZima() {
 	return cacheSauvegardes.valeur
 }
 
+// Sauvegardes d'applications rangees un sous-dossier par application (ex. /media/Storage/Backup/Appli) :
+// pour chacune, le fichier le plus recent, sa taille, et le nombre de sauvegardes gardees.
+// Seuls les dossiers sous /media sont lus. Resultat garde 10 min.
+const cacheApplis = new Map()
+function sauvegardesApplis(dossier) {
+	if (!/^\/media\/[^]+$/.test(dossier) || dossier.includes('..')) return {erreur: 'dossier refusé (doit être sous /media)'}
+	const deja = cacheApplis.get(dossier)
+	if (deja && Date.now() - deja.t < 10 * 60_000) return deja.valeur
+	let valeur
+	try {
+		valeur = readdirSync(`${HOTE}${dossier}`, {withFileTypes: true})
+			.filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+			.map((e) => {
+				const racine = `${HOTE}${dossier}/${e.name}`
+				let recent = null
+				let nombre = 0
+				let total = 0
+				let vus = 0
+				const pile = [[racine, 0]]
+				while (pile.length && vus < 20_000) {
+					const [courant, profondeur] = pile.pop()
+					let entrees = []
+					try {
+						entrees = readdirSync(courant, {withFileTypes: true})
+					} catch {
+						continue
+					}
+					for (const f of entrees) {
+						vus++
+						const chemin = `${courant}/${f.name}`
+						if (f.isDirectory() && profondeur < 4) pile.push([chemin, profondeur + 1])
+						else if (f.isFile())
+							try {
+								const st = lstatSync(chemin)
+								nombre++
+								total += st.size
+								if (!recent || st.mtimeMs > recent.t) recent = {t: st.mtimeMs, fichier: chemin.slice(racine.length + 1), taille: st.size}
+							} catch {}
+					}
+				}
+				return {nom: e.name, t: recent?.t ?? null, fichier: recent?.fichier ?? null, taille: recent?.taille ?? null, nombre, taille_totale: total}
+			})
+			.sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))
+	} catch (erreur) {
+		valeur = {erreur: erreur.code === 'ENOENT' ? `dossier ${dossier} introuvable` : erreur.message}
+	}
+	cacheApplis.set(dossier, {t: Date.now(), valeur})
+	return valeur
+}
+
 const PORT = Number(process.env.SMART_PORT ?? 0)
 if (PORT) {
 	const lireJson = (fichier) => {
@@ -303,10 +353,12 @@ if (PORT) {
 		}
 	}
 	createServer(async (requete, reponse) => {
-		if (requete.url !== '/') {
+		const adresse = new URL(requete.url, 'http://local')
+		if (adresse.pathname !== '/') {
 			reponse.statusCode = 404
 			return reponse.end()
 		}
+		const dossierApplis = adresse.searchParams.get('applis')
 		const smart = lireJson('smart.json')
 		reponse.setHeader('content-type', 'application/json; charset=utf-8')
 		reponse.end(
@@ -316,6 +368,7 @@ if (PORT) {
 				mdstat: existsSync('/proc/mdstat') ? readFileSync('/proc/mdstat', 'utf8') : null,
 				puissance: lireJson('puissance.json'),
 				sauvegardes: await sauvegardesZima(),
+				sauvegardes_applis: dossierApplis ? sauvegardesApplis(dossierApplis) : null,
 				montages: (() => {
 					try {
 						return disquesMontes()

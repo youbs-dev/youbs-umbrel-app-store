@@ -491,7 +491,10 @@ export async function zimaos(config, s) {
 		// Glances donne « 12 days, 4:03:11 » : converti en secondes.
 		const u = typeof uptime === 'string' ? uptime.match(/(?:(\d+) days?, )?(\d+):(\d+):(\d+)/) : null
 		// Sante des disques : le conteneur SMART d'Accueil sur le NAS s'il est configure, sinon Glances.
-		const serviceSmart = config.sante ? await json(config.sante.replace(/\/?$/, '/')).catch((e) => ({erreur: e.message})) : null
+		const dossierApplis = config.sauvegardes?.applications ?? '/media/Storage/Backup/Appli'
+		const serviceSmart = config.sante
+			? await json(`${config.sante.replace(/\/?$/, '/')}${dossierApplis ? `?applis=${encodeURIComponent(dossierApplis)}` : ''}`).catch((e) => ({erreur: e.message}))
+			: null
 		if (serviceSmart && !serviceSmart.erreur) {
 			const groupe = grouperRaid({disques: serviceSmart.disques, raid: serviceSmart.mdstat ? lireMdstat(serviceSmart.mdstat) : null})
 			mesures.sante = groupe.disques
@@ -501,6 +504,18 @@ export async function zimaos(config, s) {
 			if (serviceSmart.montages?.length) mesures.disques = serviceSmart.montages
 			if (!serviceSmart.disques) mesures.sante_info = 'Lecture SMART pas encore disponible'
 			if (Array.isArray(serviceSmart.sauvegardes)) mesures.sauvegardes = sauvegardesZimaos(serviceSmart.sauvegardes, config.sauvegardes ?? {})
+			const applis = serviceSmart.sauvegardes_applis
+			if (Array.isArray(applis)) {
+				const limiteJ = config.sauvegardes?.alerte_applications_j ?? 8
+				mesures.sauvegardes_applis = {
+					dossier: dossierApplis,
+					limite_j: limiteJ,
+					liste: applis.map((a) => ({
+						...a,
+						etat: !a.t ? 'attention' : Date.now() - a.t > limiteJ * 86400_000 ? 'attention' : 'ok',
+					})),
+				}
+			} else if (applis?.erreur) mesures.sauvegardes_applis = {dossier: dossierApplis, erreur: applis.erreur, liste: []}
 		} else {
 			const sante = santeGlances(raid, smart)
 			mesures.sante = sante.disques?.length ? sante.disques : null
@@ -529,6 +544,12 @@ export async function zimaos(config, s) {
 			...alertesSante(nom, mesures),
 			...(mesures.sauvegardes ?? []).filter((b) => b.probleme).map((b) => ({niveau: b.etat, texte: `${nom} : sauvegarde ${b.nom}, ${b.probleme}`})),
 		]
+		const applisAnciennes = (mesures.sauvegardes_applis?.liste ?? []).filter((a) => a.etat !== 'ok').map((a) => a.nom)
+		if (applisAnciennes.length)
+			alertes.push({
+				niveau: 'attention',
+				texte: `${nom} : sauvegarde d'application de plus de ${mesures.sauvegardes_applis.limite_j} jours : ${applisAnciennes.join(', ')}`,
+			})
 		const STATUTS = {exited: 'arrêté', dead: 'mort', restarting: 'redémarre en boucle', paused: 'en pause', created: 'jamais démarré'}
 		for (const service of services ?? []) {
 			service.statut = STATUTS[service.statut] ?? service.statut
