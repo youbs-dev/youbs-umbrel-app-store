@@ -292,6 +292,37 @@ function santeLocale() {
 	return grouperRaid(resultat)
 }
 
+// Taches de la sauvegarde native de ZimaOS, lues par le conteneur SMART du NAS dans backup.db.
+// Une tache manuelle n'a pas de rythme : on previent seulement quand elle date de plus d'un mois.
+function sauvegardesZimaos(taches, config) {
+	const limiteH = config.alerte_h ?? 48
+	const limiteManuelleJ = config.alerte_manuelle_j ?? 30
+	const court = (chemin) => String(chemin ?? '').split('/').filter(Boolean).slice(-2).join('/')
+	return taches.map((t) => {
+		const manuelle = t.planification === 'manual'
+		const ageH = t.derniere ? (Date.now() - t.derniere) / 3600_000 : null
+		const enCours = /run|progress|sync|copy/i.test(t.statut ?? '')
+		let etat = 'ok'
+		let probleme = null
+		if (enCours) etat = 'maintenance'
+		else if (/fail|error/i.test(t.statut ?? '')) [etat, probleme] = ['erreur', `échec${t.erreur ? ` : ${t.erreur}` : ''}`]
+		else if (t.statut === 'stopped' && !t.derniere) [etat, probleme] = ['attention', `arrêtée avant la fin (${t.fichiers_copies} fichiers sur ${t.fichiers})`]
+		else if (!t.derniere) [etat, probleme] = ['attention', 'jamais terminée']
+		else if (!manuelle && ageH > limiteH) [etat, probleme] = ['attention', `dernière sauvegarde il y a plus de ${limiteH} h`]
+		else if (manuelle && ageH > limiteManuelleJ * 24) [etat, probleme] = ['attention', `sauvegarde manuelle, dernière il y a plus de ${limiteManuelleJ} jours`]
+		if (!probleme && t.erreurs_fichiers > 0) [etat, probleme] = ['attention', `${t.erreurs_fichiers} fichier(s) en erreur`]
+		return {
+			nom: t.nom,
+			detail: [`vers ${t.cible_appareil ?? ''} · ${court(t.cible)}`, manuelle ? 'manuelle' : t.planification].filter(Boolean).join(' · '),
+			reussie: t.derniere,
+			en_cours: enCours,
+			progression: enCours ? t.progression : null,
+			etat,
+			probleme,
+		}
+	})
+}
+
 // Version lisible dans le nom d'image d'un conteneur (« linuxserver/jellyfin:10.10.3 » -> 10.10.3)
 function versionImage(image) {
 	const nom = Array.isArray(image) ? image[0] : image
@@ -452,6 +483,7 @@ export async function zimaos(config, s) {
 			// Remplissage des disques vu depuis la machine elle-meme, plus fiable que Glances en conteneur
 			if (serviceSmart.montages?.length) mesures.disques = serviceSmart.montages
 			if (!serviceSmart.disques) mesures.sante_info = 'Lecture SMART pas encore disponible'
+			if (Array.isArray(serviceSmart.sauvegardes)) mesures.sauvegardes = sauvegardesZimaos(serviceSmart.sauvegardes, config.sauvegardes ?? {})
 		} else {
 			const sante = santeGlances(raid, smart)
 			mesures.sante = sante.disques?.length ? sante.disques : null
@@ -475,7 +507,11 @@ export async function zimaos(config, s) {
 				version: versionImage(c.image),
 			}))
 		occupationRaid(mesures)
-		const alertes = [...seuils(nom, mesures, s), ...alertesSante(nom, mesures)]
+		const alertes = [
+			...seuils(nom, mesures, s),
+			...alertesSante(nom, mesures),
+			...(mesures.sauvegardes ?? []).filter((b) => b.probleme).map((b) => ({niveau: b.etat, texte: `${nom} : sauvegarde ${b.nom}, ${b.probleme}`})),
+		]
 		const STATUTS = {exited: 'arrêté', dead: 'mort', restarting: 'redémarre en boucle', paused: 'en pause', created: 'jamais démarré'}
 		for (const service of services ?? []) {
 			service.statut = STATUTS[service.statut] ?? service.statut

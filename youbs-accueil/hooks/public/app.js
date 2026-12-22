@@ -447,7 +447,7 @@ function sectionSauvegardes(serveurs) {
 					const quand = b.reussie ? ilYa(b.reussie) : 'jamais'
 					const suite = [
 						b.detail,
-						b.en_cours && 'sauvegarde en cours',
+						b.en_cours && `sauvegarde en cours${b.progression != null ? ` (${nb(b.progression)} %)` : ''}`,
 						b.prochaine && `prochaine : ${jourHeure(b.prochaine)}`,
 					]
 						.filter(Boolean)
