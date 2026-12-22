@@ -751,6 +751,7 @@ function carteImmich(c) {
 			const quota = u.quota ? ` sur ${octets(u.quota)} (${nb((100 * u.usage) / u.quota)} %)` : ''
 			const appareils = u.appareils.length
 				? `<ul class="appareils">${u.appareils
+						.slice(0, 1) // seulement l'appareil le plus recent
 						.map((a) => `<li><span class="nom">${esc([a.type, a.systeme].filter(Boolean).join(' · '))}${a.version_app ? ` <span class="badge">${esc(a.version_app)}</span>` : ''}</span><span class="info" title="${a.t ? esc(jourHeure(a.t)) : ''}">${quand(a.t)}</span></li>`)
 						.join('')}</ul>`
 				: `<div class="discret detail-ligne">${u.sessions_lisibles ? 'aucun appareil connecté' : 'appareils non lus'}</div>`
