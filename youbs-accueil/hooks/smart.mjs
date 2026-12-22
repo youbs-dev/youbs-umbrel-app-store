@@ -5,7 +5,8 @@
 // HTTP l'etat SMART, le contenu de /proc/mdstat (RAID) et la consommation du processeur.
 import {execFile} from 'node:child_process'
 import {createServer} from 'node:http'
-import {existsSync, readdirSync, readFileSync, realpathSync, renameSync, statfsSync, writeFileSync} from 'node:fs'
+import {copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 
 const DONNEES = process.env.DATA_DIR ?? '/data'
 const PERIODE_MS = Number(process.env.SMART_PERIODE_MS ?? 30 * 60_000)
@@ -188,6 +189,66 @@ function disquesMontes() {
 	return disques.sort((a, b) => a.externe - b.externe || b.total_go - a.total_go)
 }
 
+// Sauvegardes natives de ZimaOS (service icewhale-files-backup) : base SQLite backup.db.
+// On la copie (avec son journal WAL, qui contient les derniers changements) puis on lit la copie :
+// la base d'origine n'est jamais ouverte, ni modifiee. Les identifiants ne sont pas lus.
+let cacheSauvegardes = {t: 0, valeur: null}
+async function sauvegardesZima() {
+	if (Date.now() - cacheSauvegardes.t < 60_000) return cacheSauvegardes.valeur
+	cacheSauvegardes.t = Date.now()
+	const base = ['/var/lib/casaos', '/var/lib/icewhale', '/var/lib/zimaos']
+		.map((d) => `${HOTE}${d}/backup.db`)
+		.find((f) => existsSync(f))
+	if (!base) return (cacheSauvegardes.valeur = null)
+	const dossier = mkdtempSync(`${tmpdir()}/sauvegardes-`)
+	try {
+		const {DatabaseSync} = await import('node:sqlite')
+		for (const suffixe of ['', '-wal', '-shm']) if (existsSync(base + suffixe)) copyFileSync(base + suffixe, `${dossier}/backup.db${suffixe}`)
+		const db = new DatabaseSync(`${dossier}/backup.db`)
+		const date = (v) => {
+			if (!v || /^1970/.test(v)) return null
+			const t = Date.parse(/[zZ]|[+-]\d\d:\d\d$/.test(v) ? v.replace(' ', 'T') : `${v.replace(' ', 'T')}Z`)
+			return Number.isFinite(t) ? t : null
+		}
+		const appareils = new Map(db.prepare('select device_id, name, type, sub_type from devices').all().map((a) => [a.device_id, a]))
+		const erreurs = new Map(db.prepare('select subtask_id, count(*) as n from task_errors group by subtask_id').all().map((e) => [e.subtask_id, e.n]))
+		const lignes = db
+			.prepare(
+				`select t.id, t.name, t.source, t.device_id, t.total_files, t.total_size,
+					s.id as sous_id, s.target, s.target_device_id, s.status, s.progress, s.xferred_files, s.xferred_size,
+					s.error_message, s.schedule_type, s.updated_at
+				from tasks t join sub_tasks s on s.task_id = t.id order by t.id`,
+			)
+			.all()
+		db.close()
+		const nomAppareil = (id) => {
+			const a = appareils.get(id)
+			return a ? (a.type === 'Cloud' ? a.sub_type || 'Cloud' : a.name) : id
+		}
+		cacheSauvegardes.valeur = lignes.map((l) => ({
+			nom: l.name && l.name !== l.device_id ? l.name : nomAppareil(l.device_id),
+			source: l.source,
+			cible: l.target,
+			cible_appareil: nomAppareil(l.target_device_id),
+			statut: l.status,
+			progression: l.progress,
+			fichiers: l.total_files,
+			fichiers_copies: l.xferred_files,
+			taille: l.total_size,
+			planification: l.schedule_type,
+			derniere: date(l.updated_at),
+			erreur: l.error_message || null,
+			erreurs_fichiers: erreurs.get(l.sous_id) ?? 0,
+		}))
+	} catch (erreur) {
+		console.error(`Sauvegardes ZimaOS illisibles : ${erreur.message}`)
+		cacheSauvegardes.valeur = {erreur: erreur.message}
+	} finally {
+		rmSync(dossier, {recursive: true, force: true})
+	}
+	return cacheSauvegardes.valeur
+}
+
 const PORT = Number(process.env.SMART_PORT ?? 0)
 if (PORT) {
 	const lireJson = (fichier) => {
@@ -197,7 +258,7 @@ if (PORT) {
 			return null
 		}
 	}
-	createServer((requete, reponse) => {
+	createServer(async (requete, reponse) => {
 		if (requete.url !== '/') {
 			reponse.statusCode = 404
 			return reponse.end()
@@ -210,6 +271,7 @@ if (PORT) {
 				disques: smart?.disques ?? null,
 				mdstat: existsSync('/proc/mdstat') ? readFileSync('/proc/mdstat', 'utf8') : null,
 				puissance: lireJson('puissance.json'),
+				sauvegardes: await sauvegardesZima(),
 				montages: (() => {
 					try {
 						return disquesMontes()

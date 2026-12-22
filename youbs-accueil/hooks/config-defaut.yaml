@@ -33,6 +33,11 @@ infrastructure:
     # Conteneur SMART d'Accueil installe sur le NAS (sante des disques et RAID)
     sante: http://192.168.1.20:61209
     conteneurs_masques: []
+    # Sauvegardes natives de ZimaOS (lues par le conteneur SMART) : alerte si une tache planifiee
+    # date de plus de alerte_h heures, ou une tache manuelle de plus de alerte_manuelle_j jours
+    sauvegardes:
+      alerte_h: 48
+      alerte_manuelle_j: 30
 
   # Home Assistant : jeton longue duree (Profil > Securite > Jetons d'acces longue duree)
   homeassistant:
