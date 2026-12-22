@@ -794,7 +794,7 @@ const ETATS_LECTEUR = {playing: 'en lecture', paused: 'en pause', idle: 'inactif
 function carteMusique(c) {
 	const b = c.bibliotheque
 	const stats = b
-		? `<div class="stats trois">${stat('Artistes', nb(b.artistes))}${stat('Albums', nb(b.albums))}${stat('Morceaux', nb(b.morceaux))}</div>`
+		? `<div class="stats">${stat('Artistes', nb(b.artistes))}${stat('Albums', nb(b.albums))}${stat('Morceaux', nb(b.morceaux))}${b.podcasts != null ? stat('Podcasts', nb(b.podcasts), '', {sous: b.episodes != null ? `<div class="discret" style="font-size:12px">${plusieurs(b.episodes, 'épisode', 'épisodes')}</div>` : ''}) : ''}</div>`
 		: ''
 	const lecteurs = `<h4>Lecteurs</h4><ul class="services">${(c.lecteurs ?? [])
 		.map((l) => {

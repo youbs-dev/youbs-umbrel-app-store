@@ -3,7 +3,15 @@
 const DELAI_MS = 8000
 
 async function lire(url, options = {}) {
-	const reponse = await fetch(url, {...options, signal: AbortSignal.timeout(DELAI_MS)})
+	let reponse
+	try {
+		reponse = await fetch(url, {...options, signal: AbortSignal.timeout(DELAI_MS)})
+	} catch (erreur) {
+		// « fetch failed » seul ne dit rien : on donne l'adresse et la cause (port ferme, nom inconnu...)
+		const cause = erreur.cause?.code ?? erreur.cause?.message ?? erreur.name
+		const texte = {ECONNREFUSED: 'port fermé', ENOTFOUND: 'nom introuvable', EHOSTUNREACH: 'machine injoignable', TimeoutError: 'pas de réponse en 8 s'}[cause] ?? cause
+		throw new Error(`${new URL(url).host} : ${texte}`)
+	}
 	if (reponse.status === 401 || reponse.status === 403)
 		throw new Error(`clé d'API refusée (${reponse.status}) sur ${new URL(url).pathname}`)
 	if (!reponse.ok) throw new Error(`${reponse.status} ${reponse.statusText} sur ${new URL(url).pathname}`)
@@ -67,6 +75,8 @@ export async function immich(config) {
 						t: date(x.updatedAt) ?? date(x.createdAt),
 					}))
 					.sort((a, b) => (b.t ?? 0) - (a.t ?? 0))
+					// Une ligne par appareil (meme type et meme systeme) : seulement sa derniere connexion
+					.filter((x, k, liste) => liste.findIndex((y) => y.type === x.type && y.systeme === x.systeme) === k)
 				const dernierMobile = appareils.find((a) => a.mobile)
 				const mobileAncien = dernierMobile?.t && Date.now() - dernierMobile.t > limite
 				if (mobileAncien)
@@ -205,7 +215,13 @@ export async function musicAssistant(config) {
 		])
 		// Nombre d'elements de la bibliotheque, si la version le permet
 		const compter = (type) => commande(`music/${type}/count`).catch(() => null)
-		const [artistes, albums, morceaux] = await Promise.all([compter('artists'), compter('albums'), compter('tracks')])
+		const [artistes, albums, morceaux, podcasts] = await Promise.all([compter('artists'), compter('albums'), compter('tracks'), compter('podcasts')])
+		// Les episodes ne sont pas dans la base : chaque podcast donne son nombre total d'episodes
+		let episodes = null
+		if (podcasts) {
+			const liste = await commande('music/podcasts/library_items', {limit: 1000}).catch(() => null)
+			if (Array.isArray(liste)) episodes = liste.reduce((n, p) => n + (p.total_episodes ?? 0), 0)
+		}
 		const alertes = []
 		const listeFournisseurs = (fournisseurs ?? [])
 			.filter((f) => f.type !== 'core' && f.type !== 'plugin')
@@ -236,7 +252,7 @@ export async function musicAssistant(config) {
 				})
 				.sort((a, b) => (b.etat === 'playing') - (a.etat === 'playing') || b.disponible - a.disponible || a.nom.localeCompare(b.nom, 'fr')),
 			fournisseurs: listeFournisseurs,
-			bibliotheque: [artistes, albums, morceaux].some((v) => typeof v === 'number') ? {artistes, albums, morceaux} : null,
+			bibliotheque: [artistes, albums, morceaux].some((v) => typeof v === 'number') ? {artistes, albums, morceaux, podcasts, episodes} : null,
 			alertes,
 		})
 	} catch (erreur) {
