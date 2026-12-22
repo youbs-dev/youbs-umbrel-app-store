@@ -86,8 +86,8 @@ medias:
     url: http://host.docker.internal:8096
     lien: http://umbrel.local:8096
     cle_api: ""
-  # Music Assistant (Umbrel) : jeton longue duree cree dans le profil Music Assistant
+  # Music Assistant (Umbrel, reseau de l'hote, port 8896) : jeton longue duree cree dans le profil Music Assistant
   music_assistant:
-    url: http://host.docker.internal:8095
-    lien: http://umbrel.local:8095
+    url: http://host.docker.internal:8896
+    lien: http://umbrel.local:8896
     jeton: ""

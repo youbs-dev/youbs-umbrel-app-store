@@ -59,8 +59,9 @@ export async function immich(config) {
 				const s = usage.get(u.id) ?? {}
 				const appareils = (sessions[i] ?? [])
 					.map((x) => ({
-						type: x.deviceType || 'Inconnu',
-						systeme: x.deviceOS || '',
+						// L'app mobile ne remplit pas le type d'appareil, seulement le systeme
+						type: x.deviceType || (x.appVersion ? 'App mobile' : 'Appareil'),
+						systeme: (x.deviceOS || '').replace(/^android/i, 'Android').replace(/^ios/i, 'iOS'),
 						version_app: x.appVersion ?? null,
 						mobile: MOBILE.test(`${x.deviceType} ${x.deviceOS}`),
 						t: date(x.updatedAt) ?? date(x.createdAt),
