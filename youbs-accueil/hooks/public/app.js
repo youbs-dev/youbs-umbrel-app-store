@@ -453,7 +453,7 @@ function sectionSauvegardes(serveurs) {
 						.filter(Boolean)
 						.join(' · ')
 					const probleme = b.probleme ? `<div class="probleme">${esc(b.probleme)}</div>` : ''
-					return `<li><span class="point ${b.etat}"></span><span class="nom">${esc(b.nom)}${probleme}${suite ? `<div class="discret" style="font-size:12px">${esc(suite)}</div>` : ''}</span><span class="info" title="${b.reussie ? `Dernière réussie : ${esc(jourHeure(b.reussie))}` : ''}">${esc(quand)}</span></li>`
+					return `<li><span class="point ${b.etat}"></span><span class="nom">${esc(b.nom)}${probleme}${suite ? `<div class="discret" style="font-size:12px;white-space:normal">${esc(suite)}</div>` : ''}</span><span class="info" title="${b.reussie ? `Dernière réussie : ${esc(jourHeure(b.reussie))}` : ''}">${esc(quand)}</span></li>`
 				})
 				.join('')
 			const lien = c.cle === 'homeassistant' && c.lien ? `${c.lien.replace(/\/$/, '')}/config/backup` : c.lien

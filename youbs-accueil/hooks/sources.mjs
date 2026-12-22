@@ -298,29 +298,46 @@ function sauvegardesZimaos(taches, config) {
 	const limiteH = config.alerte_h ?? 48
 	const limiteManuelleJ = config.alerte_manuelle_j ?? 30
 	const court = (chemin) => String(chemin ?? '').split('/').filter(Boolean).slice(-2).join('/')
-	return taches.map((t) => {
+	const taches_ = taches.map((t) => {
 		const manuelle = t.planification === 'manual'
-		const ageH = t.derniere ? (Date.now() - t.derniere) / 3600_000 : null
+		// ZimaOS ne note pas toujours la fin d'une tache (date a 1970) : on se rabat sur la date
+		// de la derniere copie vue dans les fichiers de la destination.
+		const reussie = t.derniere ?? t.derniere_copie ?? null
+		const ageH = reussie ? (Date.now() - reussie) / 3600_000 : null
 		const enCours = /run|progress|sync|copy/i.test(t.statut ?? '')
+		const pct = t.fichiers ? Math.floor((100 * t.fichiers_copies) / t.fichiers) : null
 		let etat = 'ok'
 		let probleme = null
 		if (enCours) etat = 'maintenance'
 		else if (/fail|error/i.test(t.statut ?? '')) [etat, probleme] = ['erreur', `échec${t.erreur ? ` : ${t.erreur}` : ''}`]
-		else if (t.statut === 'stopped' && !t.derniere) [etat, probleme] = ['attention', `arrêtée avant la fin (${t.fichiers_copies} fichiers sur ${t.fichiers})`]
-		else if (!t.derniere) [etat, probleme] = ['attention', 'jamais terminée']
+		else if (t.statut === 'stopped' && t.fichiers_copies < t.fichiers)
+			[etat, probleme] = ['attention', `arrêtée à ${pct} % (${t.fichiers_copies} fichiers sur ${t.fichiers})`]
+		else if (!reussie) [etat, probleme] = ['attention', 'jamais terminée']
 		else if (!manuelle && ageH > limiteH) [etat, probleme] = ['attention', `dernière sauvegarde il y a plus de ${limiteH} h`]
-		else if (manuelle && ageH > limiteManuelleJ * 24) [etat, probleme] = ['attention', `sauvegarde manuelle, dernière il y a plus de ${limiteManuelleJ} jours`]
+		else if (manuelle && ageH > limiteManuelleJ * 24) [etat, probleme] = ['attention', `dernière sauvegarde il y a plus de ${limiteManuelleJ} jours`]
 		if (!probleme && t.erreurs_fichiers > 0) [etat, probleme] = ['attention', `${t.erreurs_fichiers} fichier(s) en erreur`]
+		const destination = t.cible_externe ? `disque externe ${t.cible_appareil}` : t.cible_appareil
 		return {
 			nom: t.nom,
-			detail: [`vers ${t.cible_appareil ?? ''} · ${court(t.cible)}`, manuelle ? 'manuelle' : t.planification].filter(Boolean).join(' · '),
-			reussie: t.derniere,
+			detail: [
+				`vers ${destination} · ${court(t.cible)}`,
+				t.cible_externe && t.cible_presente === false && 'débranché',
+				t.cible_externe && t.cible_presente && 'branché',
+				manuelle ? 'manuelle' : t.planification,
+				!t.derniere && t.derniere_copie && 'date lue sur le disque',
+			]
+				.filter(Boolean)
+				.join(' · '),
+			reussie,
 			en_cours: enCours,
 			progression: enCours ? t.progression : null,
+			externe: Boolean(t.cible_externe),
 			etat,
 			probleme,
 		}
 	})
+	// Les sauvegardes vers un disque externe d'abord
+	return taches_.sort((a, b) => b.externe - a.externe)
 }
 
 // Version lisible dans le nom d'image d'un conteneur (« linuxserver/jellyfin:10.10.3 » -> 10.10.3)
