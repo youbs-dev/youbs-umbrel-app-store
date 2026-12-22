@@ -5,7 +5,7 @@
 // HTTP l'etat SMART, le contenu de /proc/mdstat (RAID) et la consommation du processeur.
 import {execFile} from 'node:child_process'
 import {createServer} from 'node:http'
-import {copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, writeFileSync} from 'node:fs'
+import {copyFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statfsSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 
 const DONNEES = process.env.DATA_DIR ?? '/data'
@@ -193,6 +193,39 @@ function disquesMontes() {
 // On la copie (avec son journal WAL, qui contient les derniers changements) puis on lit la copie :
 // la base d'origine n'est jamais ouverte, ni modifiee. Les identifiants ne sont pas lus.
 let cacheSauvegardes = {t: 0, valeur: null}
+
+// Date de la derniere copie d'apres les fichiers de la destination : le ctime d'un fichier
+// change quand la sauvegarde l'ecrit, meme si elle garde la date de modification d'origine.
+// Parcours limite et garde 30 min en memoire (le disque peut etre lent).
+const cacheCopies = new Map()
+function derniereCopie(dossier) {
+	const deja = cacheCopies.get(dossier)
+	if (deja && Date.now() - deja.t < 30 * 60_000) return deja.valeur
+	let plusRecent = 0
+	let vus = 0
+	const pile = [dossier]
+	while (pile.length && vus < 100_000) {
+		const courant = pile.pop()
+		let entrees = []
+		try {
+			entrees = readdirSync(courant, {withFileTypes: true})
+		} catch {
+			continue
+		}
+		for (const e of entrees) {
+			vus++
+			const chemin = `${courant}/${e.name}`
+			if (e.isDirectory()) pile.push(chemin)
+			else if (e.isFile())
+				try {
+					plusRecent = Math.max(plusRecent, lstatSync(chemin).ctimeMs)
+				} catch {}
+		}
+	}
+	const valeur = plusRecent || null
+	cacheCopies.set(dossier, {t: Date.now(), valeur})
+	return valeur
+}
 async function sauvegardesZima() {
 	if (Date.now() - cacheSauvegardes.t < 60_000) return cacheSauvegardes.valeur
 	cacheSauvegardes.t = Date.now()
@@ -225,8 +258,18 @@ async function sauvegardesZima() {
 			const a = appareils.get(id)
 			return a ? (a.type === 'Cloud' ? a.sub_type || 'Cloud' : a.name) : id
 		}
-		cacheSauvegardes.valeur = lignes.map((l) => ({
+		cacheSauvegardes.valeur = lignes.map((l) => {
+			// Destination : un disque branche se monte sous /media/<nom> ; s'il est absent, il est debranche.
+			const racine = String(l.target ?? '').match(/^\/media\/[^/]+/)?.[0]
+			const appareil = appareils.get(l.target_device_id)
+			const externe = !appareil || /usb|external/i.test(`${appareil.type} ${appareil.sub_type ?? ''}`)
+			const presente = racine ? existsSync(`${HOTE}${racine}`) : null
+			const derniere = date(l.updated_at)
+			return {
 			nom: l.name && l.name !== l.device_id ? l.name : nomAppareil(l.device_id),
+			cible_externe: externe,
+			cible_presente: presente,
+			derniere_copie: !derniere && presente && existsSync(`${HOTE}${l.target}`) ? derniereCopie(`${HOTE}${l.target}`) : null,
 			source: l.source,
 			cible: l.target,
 			cible_appareil: nomAppareil(l.target_device_id),
@@ -236,10 +279,11 @@ async function sauvegardesZima() {
 			fichiers_copies: l.xferred_files,
 			taille: l.total_size,
 			planification: l.schedule_type,
-			derniere: date(l.updated_at),
+			derniere,
 			erreur: l.error_message || null,
 			erreurs_fichiers: erreurs.get(l.sous_id) ?? 0,
-		}))
+			}
+		})
 	} catch (erreur) {
 		console.error(`Sauvegardes ZimaOS illisibles : ${erreur.message}`)
 		cacheSauvegardes.valeur = {erreur: erreur.message}
