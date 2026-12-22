@@ -1,0 +1,40 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-sauvegardes_server_1
+      APP_PORT: 3000
+
+  server:
+    image: python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 10s
+    # Root sans autre droit que lire et ecrire tous les fichiers (DAC_OVERRIDE) et rendre
+    # config.toml a l'utilisateur umbrel (CHOWN). Les donnees des apps sont en lecture seule.
+    user: "0:0"
+    command: ["python", "-u", "/app/sauvegardes.py"]
+    environment:
+      TZ: Europe/Paris
+      PYTHONDONTWRITEBYTECODE: "1"
+    extra_hosts:
+      # Pi-hole tourne sur le reseau de l'hote
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${APP_DATA_DIR}/hooks:/app:ro
+      - ${APP_DATA_DIR}/data:/data
+      - ${UMBREL_ROOT}/app-data:/apps:ro
+      # Partages reseau ajoutes dans l'app Fichiers. rslave : un partage monte ou remonte
+      # apres le demarrage de l'app apparait aussi ici.
+      - type: bind
+        source: ${UMBREL_ROOT}/network
+        target: /network
+        bind:
+          propagation: rslave
+          create_host_path: true
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, CHOWN]
+    security_opt: ["no-new-privileges:true"]

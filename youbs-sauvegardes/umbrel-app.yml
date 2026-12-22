@@ -1,0 +1,44 @@
+manifestVersion: 1
+id: youbs-sauvegardes
+name: Sauvegardes
+tagline: Sauvegarde chaque nuit les applications d'Umbrel sur le NAS
+icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-sauvegardes/icon.svg
+category: files
+version: "0.1.0"
+port: 8505
+description: >-
+  Sauvegarde chaque nuit Bambuddy, Jellyfin, Lidarr, Mealie, Pi-hole, Prowlarr, Radarr, Sonarr et Wallos sur
+  le NAS, sans arrêter les applications. Chaque application a son sous-dossier dans Backup/Appli, avec un
+  fichier zip daté par sauvegarde. Seules les applications installées sont sauvegardées.
+
+
+  Avant de commencer : dans l'app Fichiers d'Umbrel, ajoutez le partage du NAS dans Réseau. Le dossier
+  Backup/Appli y est trouvé tout seul. La page de l'app montre l'état de chaque sauvegarde et permet d'en
+  lancer une tout de suite.
+
+
+  Réglages (heure, nombre de sauvegardes gardées, dossier) : app Fichiers > Applications >
+  youbs-sauvegardes > data > config.toml. Ils sont relus sans redémarrer.
+
+
+  Seuls les fichiers créés par cette app (<Application>_auto_<date>.zip) sont supprimés quand ils sont trop
+  anciens. Vos sauvegardes faites à la main ne sont jamais touchées. Chaque zip contient les mots de passe et
+  les clés de l'application : gardez ce dossier du NAS privé.
+
+
+  Restaurer : Radarr, Sonarr, Lidarr, Prowlarr, Bambuddy, Wallos et Pi-hole acceptent le zip dans leur page de
+  restauration. Pour Jellyfin et Mealie, arrêtez l'application, puis remettez le contenu du zip dans son
+  dossier data. Les images et miniatures de Jellyfin, qu'il peut retélécharger, ne sont pas sauvegardées.
+developer: youbs
+website: https://github.com/youbs-dev/youbs-umbrel-app-store
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-sauvegardes
+support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
+gallery: []
+releaseNotes: >-
+  Première version.
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
