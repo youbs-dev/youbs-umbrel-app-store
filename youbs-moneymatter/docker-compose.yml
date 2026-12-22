@@ -150,6 +150,38 @@ services:
       retries: 5
       start_period: 30s
 
+  # Copie de la base toutes les heures dans data/dump, reprise par l'app Sauvegardes
+  # (youbs-sauvegardes) qui l'envoie sur le NAS avec les pièces jointes. Le mot de
+  # passe de la base ne sort ainsi pas de cette app.
+  dump:
+    image: postgres:16.10
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: youbs-moneymatter_db_1
+      PGUSER: budget_tracker
+      PGPASSWORD: ${APP_SEED}
+      PGDATABASE: budget_tracker
+    command:
+      - bash
+      - -c
+      - |
+        umask 077
+        while true; do
+          if pg_dump --format=custom --file=/dump/moneymatter.dump.part; then
+            mv /dump/moneymatter.dump.part /dump/moneymatter.dump
+            sleep 3600
+          else
+            echo "Copie de la base en échec, nouvel essai dans 5 minutes"
+            sleep 300
+          fi
+        done
+    volumes:
+      - ${APP_DATA_DIR}/data/dump:/dump
+
   redis:
     image: redis:7.4-alpine
     restart: unless-stopped

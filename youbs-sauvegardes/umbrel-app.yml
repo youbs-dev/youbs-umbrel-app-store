@@ -7,9 +7,10 @@ category: files
 version: "0.1.0"
 port: 8505
 description: >-
-  Sauvegarde chaque nuit Bambuddy, Jellyfin, Lidarr, Mealie, Pi-hole, Prowlarr, Radarr, Sonarr et Wallos sur
+  Sauvegarde chaque nuit Bambuddy, Jellyfin, Lidarr, MoneyMatter, Pi-hole, Prowlarr, Radarr et Sonarr sur
   le NAS, sans arrêter les applications. Chaque application a son sous-dossier dans Backup/Appli, avec un
   fichier zip daté par sauvegarde. Seules les applications installées sont sauvegardées.
+  Mealie et Wallos sont prises en charge mais désactivées : elles s'activent dans config.toml.
 
 
   Avant de commencer : dans l'app Fichiers d'Umbrel, ajoutez le partage du NAS dans Réseau. Le dossier
@@ -28,7 +29,8 @@ description: >-
 
   Restaurer : Radarr, Sonarr, Lidarr, Prowlarr, Bambuddy, Wallos et Pi-hole acceptent le zip dans leur page de
   restauration. Pour Jellyfin et Mealie, arrêtez l'application, puis remettez le contenu du zip dans son
-  dossier data. Les images et miniatures de Jellyfin, qu'il peut retélécharger, ne sont pas sauvegardées.
+  dossier data. Pour MoneyMatter, le zip contient la base (moneymatter.dump, à remettre avec
+  pg_restore) et les pièces jointes. Les images et miniatures de Jellyfin, qu'il peut retélécharger, ne sont pas sauvegardées.
 developer: youbs
 website: https://github.com/youbs-dev/youbs-umbrel-app-store
 submitter: youbs

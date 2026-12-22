@@ -33,7 +33,7 @@ ETAT = DONNEES / "etat.json"
 TEMPORAIRE = DONNEES / "tmp"
 
 NOUVEL_ESSAI = 30 * 60  # secondes entre deux essais apres un echec
-DEJA_COMPRESSES = {".3mf", ".zip", ".gz", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".mkv", ".avi", ".mp3"}
+DEJA_COMPRESSES = {".dump", ".3mf", ".zip", ".gz", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".mp4", ".mkv", ".avi", ".mp3"}
 
 
 class Echec(Exception):
@@ -164,6 +164,19 @@ def mealie(app: Path, archive: zipfile.ZipFile) -> None:
     ajouter_dossier(archive, app / "data", "", ("backups", ".temp", "mealie.log"))
 
 
+def moneymatter(app: Path, archive: zipfile.ZipFile) -> None:
+    # Base PostgreSQL : l'app MoneyMatter en fait elle-meme une copie toutes les heures
+    copie = app / "data/dump/moneymatter.dump"
+    try:
+        age = time.time() - copie.stat().st_mtime
+    except FileNotFoundError:
+        raise Echec("copie de la base absente : mettez MoneyMatter à jour en 0.36.3.1 ou plus") from None
+    if age > 3 * 3600:
+        raise Echec(f"la copie de la base date de {age / 3600:.0f} h : MoneyMatter est-il démarré ?")
+    ajouter(archive, copie, "moneymatter.dump")
+    ajouter_dossier(archive, app / "data/attachments", "attachments/")
+
+
 def wallos(app: Path, archive: zipfile.ZipFile) -> None:
     ajouter(archive, app / "data/db/wallos.db", "wallos.db")
     ajouter_dossier(archive, app / "data/logos", "logos/")
@@ -205,6 +218,7 @@ APPLICATIONS = {
     "Jellyfin": (("jellyfin",), jellyfin),
     "Lidarr": (("youbs-lidarr", "lidarr"), recette_arr("lidarr.db")),
     "Mealie": (("mealie",), mealie),
+    "MoneyMatter": (("youbs-moneymatter",), moneymatter),
     "PiHole": (("youbs-pihole",), pihole),
     "Prowlarr": (("youbs-prowlarr", "prowlarr"), recette_arr("prowlarr.db")),
     "Radarr": (("youbs-radarr", "radarr"), recette_arr("radarr.db")),
