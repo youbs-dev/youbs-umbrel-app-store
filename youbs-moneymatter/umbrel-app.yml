@@ -4,7 +4,7 @@ name: MoneyMatter
 tagline: Vos finances personnelles, sur votre serveur
 icon: https://raw.githubusercontent.com/letehaha/moneymatter/2ce70208d5a88e9e372bc2dbeae2f6367c9d6a11/packages/frontend/public/web-app-manifest-512x512.png
 category: finance
-version: "0.36.3"
+version: "0.36.3.1"
 port: 8490
 description: >-
   MoneyMatter est une application open source de suivi de budget et de finances personnelles. Suivez vos soldes et vos transactions par saisie manuelle ou en connectant vos banques, catégorisez vos dépenses et vos revenus, et analysez où passe votre argent.
@@ -29,7 +29,7 @@ gallery:
   - https://raw.githubusercontent.com/letehaha/moneymatter/2ce70208d5a88e9e372bc2dbeae2f6367c9d6a11/packages/landing/public/img/landing/screenshots/cash-flow@2x.webp
   - https://raw.githubusercontent.com/letehaha/moneymatter/2ce70208d5a88e9e372bc2dbeae2f6367c9d6a11/packages/landing/public/img/landing/screenshots/budget@2x.webp
 releaseNotes: >-
-  Mise a jour vers v0.36.3 : https://github.com/letehaha/moneymatter/releases/tag/v0.36.3
+  Copie de la base toutes les heures dans data/dump, pour l'app Sauvegardes. MoneyMatter reste en v0.36.3.
 dependencies: []
 path: ""
 defaultUsername: ""

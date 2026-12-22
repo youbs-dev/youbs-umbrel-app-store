@@ -1,0 +1,24 @@
+# Reglages de l'app Sauvegardes, relus sans redemarrer.
+# Ce fichier est dans l'app Fichiers > Applications > youbs-sauvegardes > data > config.toml
+
+# Heure de la sauvegarde quotidienne
+heure = "03:30"
+
+# Nombre de sauvegardes automatiques gardees par application
+garder = 7
+
+# Dossier de destination, comme dans l'app Fichiers, par exemple "/Network/192.168.31.12/Storage/Backup/Appli".
+# Vide : le dossier Backup/Appli est cherche dans les partages du NAS ajoutes a Umbrel.
+dossier = ""
+
+# Reglages propres a une application (noms : Bambuddy, Jellyfin, Lidarr, Mealie, MoneyMatter,
+# PiHole, Prowlarr, Radarr, Sonarr, Wallos). Exemple :
+# [applications.Bambuddy]
+# garder = 3
+
+# Pas sauvegardees pour l'instant : mettre true pour les activer
+[applications.Mealie]
+actif = false
+
+[applications.Wallos]
+actif = false
