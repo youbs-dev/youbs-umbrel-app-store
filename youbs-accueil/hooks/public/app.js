@@ -610,21 +610,120 @@ function carteDebit(c) {
 	</section>`
 }
 
-function grapheDebit(points, plafond) {
-	if (!points?.length || points.length < 2)
-		return '<div class="discret" style="font-size:13px">La courbe sur 7 jours apparaîtra après quelques tests.</div>'
-	const max = Math.max(plafond?.descendant ?? 0, ...points.map((p) => Math.max(p.descendant, p.montant))) * 1.05
-	const t0 = points[0].t
-	const t1 = points.at(-1).t
-	const x = (t) => ((t - t0) / (t1 - t0 || 1)) * 300
-	const y = (v) => 100 - (v / max) * 92
-	const ligne = (cle) => points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p[cle]).toFixed(1)}`).join('')
-	const plaf = plafond?.descendant ? `<line x1="0" x2="300" y1="${y(plafond.descendant)}" y2="${y(plafond.descendant)}" stroke="var(--discret)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ''
-	return `<div class="graphe"><svg viewBox="0 0 300 100" preserveAspectRatio="none">${plaf}
-		<path d="${ligne('descendant')}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
-		<path d="${ligne('montant')}" fill="none" stroke="#c39bf5" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
-		<div class="legende"><span class="l-desc">Descendant</span><span class="l-mont">Montant</span>${plaf ? `<span class="l-max">Maximum possible, ${debitTexte(plafond.descendant).replace(/<[^>]+>/g, '')}</span>` : ''}<em>7 jours</em></div></div>`
+// Graphique du debit : periode au choix (24 h par defaut), un point par test, axes gradues,
+// et comparaison de la periode avec les 7 jours precedents pour reperer une degradation.
+const PERIODES_DEBIT = {'24h': [24, '24 h'], '7j': [24 * 7, '7 jours'], '30j': [24 * 30, '30 jours']}
+const periodeDebit = () => (PERIODES_DEBIT[localStorage.getItem('periode-debit')] ? localStorage.getItem('periode-debit') : '24h')
+const gbit = (mbps) => (mbps >= 1000 ? `${nb(mbps / 1000, 2)} Gbit/s` : `${nb(mbps)} Mbit/s`)
+
+function grapheDebit(tous, plafond) {
+	const cle = periodeDebit()
+	const [heures, libelle] = PERIODES_DEBIT[cle]
+	const fin = Date.now()
+	const debut = fin - heures * 3600_000
+	const points = (tous ?? []).filter((p) => p.t >= debut)
+	const choix = `<div class="periodes" role="group" aria-label="Période">${Object.entries(PERIODES_DEBIT)
+		.map(([k, [, l]]) => `<button type="button" class="petit${k === cle ? ' actif' : ''}" data-periode-debit="${k}">${l}</button>`)
+		.join('')}</div>`
+	if (!points.length)
+		return `<div class="graphe-debit">${choix}<div class="discret" style="font-size:13px;padding:12px 0">Aucun test sur les ${libelle} pour le moment.</div></div>`
+
+	const L = 600
+	const H = 200
+	const G = 46 // marge gauche (graduations)
+	const B = 22 // marge basse (heures)
+	const max = Math.max(plafond?.descendant ?? 0, ...points.map((p) => Math.max(p.descendant, p.montant))) * 1.08
+	const x = (t) => G + ((t - debut) / (fin - debut)) * (L - G - 6)
+	const y = (v) => H - B - (v / max) * (H - B - 8)
+	// Graduations : 4 lignes horizontales et les heures (ou jours) en bas
+	const pasY = max / 4
+	const lignesY = [1, 2, 3, 4]
+		.map((i) => {
+			const v = pasY * i
+			return `<line x1="${G}" x2="${L}" y1="${y(v)}" y2="${y(v)}" class="grille"/><text x="${G - 6}" y="${y(v) + 4}" text-anchor="end">${nb(v / 1000, 1)}</text>`
+		})
+		.join('')
+	const pasX = heures <= 24 ? 4 * 3600_000 : heures <= 24 * 7 ? 24 * 3600_000 : 5 * 24 * 3600_000
+	const premier = Math.ceil(debut / pasX) * pasX
+	const reperes = []
+	for (let t = premier; t <= fin; t += pasX) {
+		const d = new Date(t)
+		const texte = heures <= 24 ? `${String(d.getHours()).padStart(2, '0')}h` : d.toLocaleDateString('fr-FR', {weekday: heures <= 168 ? 'short' : undefined, day: 'numeric'})
+		reperes.push(`<line x1="${x(t)}" x2="${x(t)}" y1="8" y2="${H - B}" class="grille"/><text x="${x(t)}" y="${H - 6}" text-anchor="middle">${esc(texte)}</text>`)
+	}
+	const trace = (cleV, classe) => {
+		const chemin = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p[cleV]).toFixed(1)}`).join('')
+		const ronds = points.map((p) => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p[cleV]).toFixed(1)}" r="3.5"/>`).join('')
+		return `<g class="${classe}">${points.length > 1 ? `<path d="${chemin}"/>` : ''}${ronds}</g>`
+	}
+	const plaf = plafond?.descendant && Number.isFinite(plafond.descendant) ? `<line x1="${G}" x2="${L}" y1="${y(plafond.descendant)}" y2="${y(plafond.descendant)}" class="plafond"/>` : ''
+
+	// Resume de la periode, compare aux 7 jours qui la precedent
+	const moyenne = (liste, cleV) => (liste.length ? liste.reduce((n, p) => n + p[cleV], 0) / liste.length : null)
+	const avant = (tous ?? []).filter((p) => p.t < debut && p.t >= debut - 7 * 24 * 3600_000)
+	const mDesc = moyenne(points, 'descendant')
+	const mMont = moyenne(points, 'montant')
+	const aDesc = moyenne(avant, 'descendant')
+	const pire = points.reduce((a, p) => (p.descendant < a.descendant ? p : a))
+	const ecart = aDesc ? Math.round((100 * (mDesc - aDesc)) / aDesc) : null
+	const tendance =
+		ecart == null
+			? ''
+			: ` · <span style="color:${ecart <= -15 ? 'var(--attention)' : 'var(--discret)'}">${ecart > 0 ? '+' : ''}${ecart} % par rapport aux 7 jours d'avant</span>`
+	const resumeTexte = `${points.length} test(s) · moy. ↓ ${gbit(mDesc)} ↑ ${gbit(mMont)} · plus bas ↓ ${gbit(pire.descendant)} (${jourHeure(pire.t)})${tendance}`
+
+	const donnees = esc(JSON.stringify(points.map((p) => [p.t, p.descendant, p.montant, p.latence]).map((p) => p.map((v) => (v == null ? null : Math.round(v * 10) / 10)))))
+	return `<div class="graphe-debit">${choix}
+		<div class="zone-debit" data-points="${donnees}" data-debut="${debut}" data-fin="${fin}" data-g="${G}" data-l="${L}">
+		<svg viewBox="0 0 ${L} ${H}">${lignesY}${reperes.join('')}${plaf}${trace('descendant', 'desc')}${trace('montant', 'mont')}
+			<line class="curseur-debit" x1="0" x2="0" y1="8" y2="${H - B}" visibility="hidden"/></svg>
+		<span class="bulle" hidden></span></div>
+		<div class="legende"><span class="l-desc">Descendant</span><span class="l-mont">Montant</span>${plaf ? `<span class="l-max">Maximum possible, ${gbit(plafond.descendant)}</span>` : ''}<em>Gbit/s</em></div>
+		<div class="discret resume-debit">${resumeTexte}</div></div>`
 }
+
+contenu.addEventListener('click', (evenement) => {
+	const bouton = evenement.target.closest('button[data-periode-debit]')
+	if (!bouton) return
+	localStorage.setItem('periode-debit', bouton.dataset.periodeDebit)
+	clearTimeout(minuterie)
+	if (profilAffiche) infrastructure(profilAffiche)
+})
+
+function survolDebit(evenement) {
+	const zone = evenement.target.closest?.('.zone-debit')
+	if (!zone) return
+	const points = JSON.parse(zone.dataset.points)
+	const svg = zone.querySelector('svg')
+	const rect = svg.getBoundingClientRect()
+	const echelle = rect.width / Number(zone.dataset.l)
+	const G = Number(zone.dataset.g)
+	const debut = Number(zone.dataset.debut)
+	const fin = Number(zone.dataset.fin)
+	const xp = (t) => G + ((t - debut) / (fin - debut)) * (Number(zone.dataset.l) - G - 6)
+	const xSouris = (evenement.clientX - rect.left) / echelle
+	const p = points.reduce((a, q) => (Math.abs(xp(q[0]) - xSouris) < Math.abs(xp(a[0]) - xSouris) ? q : a))
+	const curseur = svg.querySelector('.curseur-debit')
+	curseur.setAttribute('x1', xp(p[0]))
+	curseur.setAttribute('x2', xp(p[0]))
+	curseur.setAttribute('visibility', 'visible')
+	const bulle = zone.querySelector('.bulle')
+	bulle.hidden = false
+	bulle.textContent = `${jourHeure(p[0])} · ↓ ${gbit(p[1])} · ↑ ${gbit(p[2])}${p[3] != null ? ` · ${nb(p[3], 1)} ms` : ''}`
+	bulle.style.left = `${Math.min(Math.max((xp(p[0]) * echelle * 100) / rect.width, 25), 75)}%`
+}
+contenu.addEventListener('pointermove', survolDebit)
+contenu.addEventListener('pointerdown', survolDebit)
+contenu.addEventListener(
+	'pointerleave',
+	(evenement) => {
+		const zone = evenement.target.closest?.('.zone-debit')
+		if (!zone) return
+		zone.querySelector('.bulle').hidden = true
+		zone.querySelector('.curseur-debit').setAttribute('visibility', 'hidden')
+	},
+	true,
+)
 
 // ---------- Aiguillage ----------
 

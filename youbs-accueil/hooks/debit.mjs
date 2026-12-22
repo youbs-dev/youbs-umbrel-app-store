@@ -119,7 +119,8 @@ export function resume(config) {
 		etat: alertes.length ? 'attention' : 'ok',
 		maj: derniers?.t ?? null,
 		mesures: {dernier: derniers, plafond, enCours: etat.enCours, prochain: etat.prochain},
-		historique: sept.map((r) => ({t: r.t, descendant: r.descendant, montant: r.montant})),
+		// Tout l'historique garde (30 jours) : la page choisit la periode affichee (24 h, 7 j, 30 j)
+		historique: resultats.map((r) => ({t: r.t, descendant: r.descendant, montant: r.montant, latence: r.latence ?? null})),
 		alertes,
 	}
 }
