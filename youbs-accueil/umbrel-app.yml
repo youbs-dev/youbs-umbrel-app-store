@@ -4,7 +4,7 @@ name: Accueil
 tagline: La page d'accueil de la maison, une page par profil
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.23"
+version: "0.1.24"
 port: 8504
 description: >-
   Accueil est la page d'accueil de la maison : chacun choisit son profil à l'ouverture, sans mot de passe,
@@ -36,7 +36,7 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Sauvegardes d'applications rangées sur le NAS (/media/Storage/Backup/Appli) : dernière sauvegarde de chaque application, alerte au-delà de 8 jours (redémarrer accueil-smart).
+  Graphique du débit internet : 24 h, 7 jours ou 30 jours, axes gradués, un point par test avec détail au survol, et comparaison avec les 7 jours précédents pour repérer une dégradation.
 dependencies: []
 path: ""
 defaultUsername: ""
