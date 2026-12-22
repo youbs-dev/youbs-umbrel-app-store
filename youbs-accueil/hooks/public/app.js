@@ -435,9 +435,32 @@ function ilYa(t) {
 	return heures < 48 ? `il y a ${heures} h` : `il y a ${Math.round(heures / 24)} j`
 }
 
+const octets = (n) =>
+	n == null ? '' : n >= 1e9 ? `${nb(n / 1e9, 1)} Go` : n >= 1e6 ? `${nb(n / 1e6, 1)} Mo` : n >= 1e3 ? `${nb(n / 1e3)} ko` : `${nb(n)} o`
+
+// Sauvegardes d'applications rangees dans un dossier du NAS, un sous-dossier par application
+function carteSauvegardesApplis(c) {
+	const s = c.mesures.sauvegardes_applis
+	const liste = [...s.liste].sort((a, b) => (a.etat === 'ok') - (b.etat === 'ok') || a.nom.localeCompare(b.nom, 'fr'))
+	const anciennes = liste.filter((a) => a.etat !== 'ok').length
+	const etat = s.erreur ? 'attention' : anciennes ? 'attention' : 'ok'
+	const sous = s.erreur
+		? esc(s.erreur)
+		: `${esc(s.dossier)} · ${liste.length} application(s)${anciennes ? ` · <span style="color:var(--attention)">${anciennes} de plus de ${s.limite_j} j</span>` : ''}`
+	const lignes = liste
+		.map((a) => {
+			const detail = a.fichier ? `${a.fichier} · ${octets(a.taille)} · ${a.nombre} au total` : 'aucun fichier'
+			return `<li><span class="point ${a.etat}"></span><span class="nom">${esc(a.nom)}<div class="discret" style="font-size:12px;white-space:normal;overflow-wrap:anywhere">${esc(detail)}</div></span><span class="info" title="${a.t ? esc(jourHeure(a.t)) : ''}">${a.t ? esc(ilYa(a.t)) : 'jamais'}</span></li>`
+		})
+		.join('')
+	return `<section class="carte ${etat}"><div class="entete"><span class="point ${etat}"></span><h3>Applications sur le NAS</h3></div>
+		<div class="sous">${sous}</div><ul class="services">${lignes}</ul></section>`
+}
+
 function sectionSauvegardes(serveurs) {
 	const avec = serveurs.filter((c) => c.mesures?.sauvegardes?.length)
-	if (!avec.length) return ''
+	const applis = serveurs.filter((c) => c.mesures?.sauvegardes_applis)
+	if (!avec.length && !applis.length) return ''
 	const cartes = avec
 		.map((c) => {
 			const liste = c.mesures.sauvegardes
@@ -460,7 +483,13 @@ function sectionSauvegardes(serveurs) {
 			return `<section class="carte ${etat}">${entete({...c, etat, lien}, '')}<ul class="services">${lignes}</ul></section>`
 		})
 		.join('')
-	return section('sauvegardes', 'Sauvegardes', cartes, etatGlobal(avec.flatMap((c) => c.mesures.sauvegardes)))
+	const cartesApplis = applis.map(carteSauvegardesApplis).join('')
+	return section(
+		'sauvegardes',
+		'Sauvegardes',
+		cartes + cartesApplis,
+		etatGlobal([...avec.flatMap((c) => c.mesures.sauvegardes), ...applis.flatMap((c) => c.mesures.sauvegardes_applis.liste), ...applis.filter((c) => c.mesures.sauvegardes_applis.erreur).map(() => ({etat: 'attention'}))]),
+	)
 }
 
 // ---------- Applications : etat (Uptime Kuma, conteneurs), version, mise a jour ----------
