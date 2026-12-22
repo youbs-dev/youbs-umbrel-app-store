@@ -1,7 +1,6 @@
-// Page d'Accueil : choix du profil a la racine, tableau de bord sur /p/<profil>.
+// Page d'Accueil : une seule page, trois onglets (#infrastructure, #medias, #fichiers).
 const contenu = document.getElementById('contenu')
 const onglets = document.getElementById('onglets')
-const qui = document.getElementById('qui')
 
 // Tout texte venant d'une source passe par esc() avant d'aller dans le HTML.
 const esc = (v) =>
@@ -14,15 +13,11 @@ const jourHeure = (t) =>
 	new Date(t).toLocaleString('fr-FR', {weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})
 const debitTexte = (mbps) => (mbps >= 1000 ? `${nb(mbps / 1000, 2)} <small>Gbit/s</small>` : `${nb(mbps)} <small>Mbit/s</small>`)
 
-const PARTIES = {
-	admin: [
-		['infrastructure', 'Infrastructure'],
-		['medias', 'Médias'],
-		['fichiers', 'Fichiers maison'],
-	],
-	media: [['medias', 'Médias']],
-	fichiers: [['fichiers', 'Fichiers maison']],
-}
+const PARTIES = [
+	['infrastructure', 'Infrastructure'],
+	['medias', 'Médias'],
+	['fichiers', 'Fichiers maison'],
+]
 
 async function api(chemin, options) {
 	const r = await fetch(chemin, options)
@@ -30,59 +25,36 @@ async function api(chemin, options) {
 	return r.json()
 }
 
-// ---------- Choix du profil ----------
-
-async function choixProfil() {
-	onglets.innerHTML = ''
-	const profils = await api('/api/profils')
-	contenu.innerHTML = `
-		<h1 class="titre-choix">Qui est là ?</h1>
-		<div class="profils">${profils
-			.map(
-				(p) => `<a href="/p/${encodeURIComponent(p.id)}">
-					<span class="avatar">${esc(String(p.nom ?? p.id).slice(0, 1).toUpperCase())}</span>
-					<span>${esc(p.nom ?? p.id)}</span></a>`,
-			)
-			.join('')}</div>`
-}
-
-// ---------- Tableau de bord ----------
+// ---------- Onglets ----------
 
 let minuterie = null
-let profilAffiche = null
+let partieAffichee = null
 
-async function tableau(idProfil) {
-	const profil = await api(`/api/p/${encodeURIComponent(idProfil)}`)
-	localStorage.setItem('profil', profil.id)
-	const parties = PARTIES[profil.role] ?? []
-	const demandee = new URLSearchParams(location.search).get('partie')
-	const partie = parties.find(([cle]) => cle === demandee)?.[0] ?? parties[0]?.[0]
-	qui.textContent = profil.nom ?? profil.id
-	onglets.innerHTML =
-		parties.length > 1
-			? parties
-					.map(
-						([cle, nom]) =>
-							`<a href="?partie=${cle}" ${cle === partie ? 'aria-current="page"' : ''}>${esc(nom)}</a>`,
-					)
-					.join('')
-			: ''
-
+function afficher() {
+	const demandee = location.hash.slice(1)
+	const partie = PARTIES.find(([cle]) => cle === demandee)?.[0] ?? localStorage.getItem('onglet') ?? PARTIES[0][0]
+	const nouvelle = partie !== partieAffichee
+	partieAffichee = partie
+	localStorage.setItem('onglet', partie)
+	onglets.innerHTML = PARTIES.map(
+		([cle, nom]) => `<a href="#${cle}" ${cle === partie ? 'aria-current="page"' : ''}>${esc(nom)}</a>`,
+	).join('')
 	clearTimeout(minuterie)
-	if (partie === 'infrastructure') return infrastructure(profil.id)
-	contenu.innerHTML = `<p class="bientot">La partie « ${esc(
-		parties.find(([c]) => c === partie)?.[1] ?? '',
-	)} » arrive dans une prochaine version.</p>`
+	if (nouvelle) contenu.innerHTML = '<p class="discret">Chargement…</p>'
+	if (partie === 'infrastructure') return infrastructure()
+	if (partie === 'medias') return vueMedias()
+	contenu.innerHTML = `<p class="bientot">La partie « ${esc(PARTIES.find(([c]) => c === partie)?.[1] ?? '')} » arrive dans une prochaine version.</p>`
 }
+window.addEventListener('hashchange', afficher)
 
-async function infrastructure(idProfil) {
-	profilAffiche = idProfil
+async function infrastructure() {
+	if (partieAffichee !== 'infrastructure') return
 	let donnees
 	try {
-		donnees = await api(`/api/p/${encodeURIComponent(idProfil)}/infrastructure`)
+		donnees = await api('/api/infrastructure')
 	} catch (erreur) {
 		contenu.innerHTML = `<p class="erreur-texte">Impossible de lire l'état : ${esc(erreur.message)}</p>`
-		minuterie = setTimeout(() => infrastructure(idProfil), 15000)
+		minuterie = setTimeout(() => infrastructure(), 15000)
 		return
 	}
 	// Garde les blocs « services » ouverts d'un rafraichissement a l'autre.
@@ -93,10 +65,10 @@ async function infrastructure(idProfil) {
 	bouton?.addEventListener('click', async () => {
 		bouton.disabled = true
 		bouton.textContent = 'Test en cours…'
-		await api(`/api/p/${encodeURIComponent(idProfil)}/debit/tester`, {method: 'POST'}).catch(() => {})
-		minuterie = setTimeout(() => infrastructure(idProfil), 3000)
+		await api('/api/debit/tester', {method: 'POST'}).catch(() => {})
+		minuterie = setTimeout(() => infrastructure(), 3000)
 	})
-	minuterie = setTimeout(() => infrastructure(idProfil), (donnees.rafraichissement_s ?? 15) * 1000)
+	minuterie = setTimeout(() => infrastructure(), (donnees.rafraichissement_s ?? 15) * 1000)
 }
 
 function vueInfra(d) {
@@ -111,8 +83,10 @@ function vueInfra(d) {
 		<p class="discret" style="margin-top:24px;font-size:12px">Mis à jour à ${heure(d.maj)}</p>`
 }
 
-// Sections repliables. L'etat est garde dans le navigateur, pour chaque profil.
-const cleMasquees = () => `sections-masquees:${localStorage.getItem('profil') ?? ''}`
+// Sections repliables. L'etat est garde dans le navigateur (reprend celui de l'ancien profil).
+const cleMasquees = () => 'sections-masquees'
+if (!localStorage.getItem('sections-masquees') && localStorage.getItem('profil'))
+	localStorage.setItem('sections-masquees', localStorage.getItem(`sections-masquees:${localStorage.getItem('profil')}`) ?? '[]')
 const masquees = () => new Set(JSON.parse(localStorage.getItem(cleMasquees()) ?? '[]'))
 
 // Etat d'une section : vert si tout va bien, orange au moindre probleme.
@@ -198,17 +172,17 @@ function bandeau(alertes) {
 
 contenu.addEventListener('click', async (evenement) => {
 	const bouton = evenement.target.closest('button[data-vu], button[data-revoir], button[data-tout-vu]')
-	if (!bouton || !profilAffiche) return
+	if (!bouton) return
 	bouton.disabled = true
 	const action = bouton.hasAttribute('data-revoir') ? 'revoir' : 'vues'
 	const corps = bouton.hasAttribute('data-tout-vu') ? {tout: true} : {texte: bouton.dataset.vu ?? bouton.dataset.revoir}
-	await api(`/api/p/${encodeURIComponent(profilAffiche)}/alertes/${action}`, {
+	await api(`/api/alertes/${action}`, {
 		method: 'POST',
 		headers: {'content-type': 'application/json'},
 		body: JSON.stringify(corps),
 	}).catch(() => {})
 	clearTimeout(minuterie)
-	infrastructure(profilAffiche)
+	infrastructure()
 })
 
 function entete(c, sous) {
@@ -687,7 +661,7 @@ contenu.addEventListener('click', (evenement) => {
 	if (!bouton) return
 	localStorage.setItem('periode-debit', bouton.dataset.periodeDebit)
 	clearTimeout(minuterie)
-	if (profilAffiche) infrastructure(profilAffiche)
+	infrastructure()
 })
 
 function survolDebit(evenement) {
@@ -725,10 +699,120 @@ contenu.addEventListener(
 	true,
 )
 
+// ---------- Onglet Medias ----------
+
+async function vueMedias() {
+	if (partieAffichee !== 'medias') return
+	let d
+	try {
+		d = await api('/api/medias')
+	} catch (erreur) {
+		contenu.innerHTML = `<p class="erreur-texte">Impossible de lire l'état des médias : ${esc(erreur.message)}</p>`
+		minuterie = setTimeout(vueMedias, 30000)
+		return
+	}
+	if (partieAffichee !== 'medias') return
+	const ouverts = new Set([...contenu.querySelectorAll('details[open]')].map((x) => x.dataset.cle))
+	const cartes = d.cartes ?? []
+	const alertes = d.alertes ?? []
+	const etat = alertes.length ? pire(alertes) : 'ok'
+	const tete = alertes.length
+		? `<div class="bandeau ${etat}"><span class="point ${etat}"></span><div class="corps"><strong>${alertes.length} alerte${alertes.length > 1 ? 's' : ''}</strong>
+			<ul>${alertes.map((a) => `<li><span class="point ${a.niveau}"></span><span class="texte">${esc(a.texte)}</span></li>`).join('')}</ul></div></div>`
+		: `<div class="bandeau ok"><span class="point ok"></span><div class="corps"><strong>Tout va bien</strong><div class="discret">Aucune alerte sur Immich, Jellyfin et Music Assistant.</div></div></div>`
+	const vues = {immich: carteImmich, jellyfin: carteJellyfin, music_assistant: carteMusique}
+	contenu.innerHTML = `${tete}
+		${section('medias', 'Médias', cartes.map((c) => (c.etat == null ? carteAConfigurer(c) : c.etat === 'erreur' && !c.version ? carteInjoignable(c) : vues[c.cle](c))).join(''), etatGlobal(cartes))}
+		<p class="discret" style="margin-top:24px;font-size:12px">Mis à jour à ${heure(d.maj)}</p>`
+	for (const x of contenu.querySelectorAll('details')) if (ouverts.has(x.dataset.cle)) x.open = true
+	minuterie = setTimeout(vueMedias, 30000)
+}
+
+const carteAConfigurer = (c) =>
+	`<section class="carte">${entete({...c, etat: 'neutre'})}<div class="sous">${esc(c.info)}</div></section>`
+const carteInjoignable = (c) =>
+	`<section class="carte erreur">${entete(c)}<div class="probleme">${esc(c.alertes?.[0]?.texte ?? 'Injoignable')}</div></section>`
+const versionBadge = (c) => (c.version ? `<span class="badge${c.nouvelle ? ' maj' : ''}" title="${c.nouvelle ? 'Mise à jour disponible' : 'Version installée'}">${esc(c.version)}${c.nouvelle ? ' → nouvelle' : ''}</span>` : '')
+const enteteMedia = (c) => {
+	const lien = lienSur(c.lien)
+	return `<div class="entete"><span class="point ${c.etat}"></span><h3>${esc(c.nom)}</h3>${versionBadge(c)}
+		${lien ? `<a href="${lien}" target="_blank" rel="noopener">Ouvrir ↗</a>` : ''}</div>`
+}
+const ligne = (point, nom, detail, info, titre = '') =>
+	`<li><span class="point ${point}"></span><span class="nom">${nom}${detail ? `<div class="discret detail-ligne">${detail}</div>` : ''}</span><span class="info" title="${esc(titre)}">${info}</span></li>`
+const quand = (t) => (t ? esc(ilYa(t)) : 'jamais')
+const recent = (t, jours) => (t && Date.now() - t < jours * 86_400_000 ? 'ok' : 'neutre')
+const plusieurs = (n, un, des) => `${nb(n)} ${n > 1 ? des : un}`
+
+function carteImmich(c) {
+	const t = c.totaux ?? {}
+	const utilisateurs = (c.utilisateurs ?? [])
+		.map((u) => {
+			const quota = u.quota ? ` sur ${octets(u.quota)} (${nb((100 * u.usage) / u.quota)} %)` : ''
+			const appareils = u.appareils.length
+				? `<ul class="appareils">${u.appareils
+						.map((a) => `<li><span class="nom">${esc([a.type, a.systeme].filter(Boolean).join(' · '))}${a.version_app ? ` <span class="badge">${esc(a.version_app)}</span>` : ''}</span><span class="info" title="${a.t ? esc(jourHeure(a.t)) : ''}">${quand(a.t)}</span></li>`)
+						.join('')}</ul>`
+				: `<div class="discret detail-ligne">${u.sessions_lisibles ? 'aucun appareil connecté' : 'appareils non lus'}</div>`
+			return `<li class="utilisateur"><div class="ligne-utilisateur"><span class="point ${u.etat}"></span><span class="nom">${esc(u.nom)}${u.admin ? ' <span class="badge">admin</span>' : ''}</span>
+				<span class="info">${octets(u.usage) || '0 o'}${quota}</span></div>
+				<div class="discret detail-ligne">${plusieurs(u.photos ?? 0, 'photo', 'photos')} · ${plusieurs(u.videos ?? 0, 'vidéo', 'vidéos')}</div>${appareils}</li>`
+		})
+		.join('')
+	const files = c.files?.length
+		? `<details data-cle="immich-files"><summary>${c.files.length} file(s) de tâches active(s)</summary><ul class="services">${c.files
+				.map((f) => ligne(f.echecs ? 'attention' : f.actives ? 'maintenance' : 'neutre', esc(f.nom), '', [f.actives && `${nb(f.actives)} en cours`, f.attente && `${nb(f.attente)} en attente`, f.echecs && `<span style="color:var(--attention)">${nb(f.echecs)} en échec</span>`, f.pause && 'en pause'].filter(Boolean).join(' · ')))
+				.join('')}</ul></details>`
+		: '<div class="discret detail-ligne" style="margin-top:8px">Aucune tâche en cours.</div>'
+	return `<section class="carte ${c.etat}">${enteteMedia(c)}
+		<div class="stats trois">${stat('Photos', nb(t.photos))}${stat('Vidéos', nb(t.videos))}${stat('Place', octets(t.usage).replace(/ (\S+)$/, ''), octets(t.usage).split(' ').pop())}</div>
+		<h4>Utilisateurs</h4><ul class="services utilisateurs">${utilisateurs}</ul>${files}</section>`
+}
+
+function carteJellyfin(c) {
+	const b = c.bibliotheque
+	const stats = b
+		? `<div class="stats trois">${stat('Films', nb(b.films))}${stat('Séries', nb(b.series))}${stat('Épisodes', nb(b.episodes))}</div>`
+		: ''
+	const lectures = c.lectures?.length
+		? `<h4>En lecture</h4><ul class="services">${c.lectures
+				.map((l) => ligne(l.pause ? 'neutre' : 'maintenance', esc(l.titre), esc([l.utilisateur, l.appareil, l.transcodage && 'transcodage'].filter(Boolean).join(' · ')), l.pause ? 'en pause' : l.progression != null ? `${nb(l.progression)} %` : 'en cours'))
+				.join('')}</ul>`
+		: '<h4>En lecture</h4><div class="discret detail-ligne">Personne ne regarde en ce moment.</div>'
+	const utilisateurs = `<h4>Utilisateurs</h4><ul class="services">${(c.utilisateurs ?? [])
+		.map((u) => ligne(u.desactive ? 'neutre' : recent(u.t, 30), `${esc(u.nom)}${u.admin ? ' <span class="badge">admin</span>' : ''}${u.desactive ? ' <span class="badge">désactivé</span>' : ''}`, '', quand(u.t), u.t ? `Dernière activité : ${jourHeure(u.t)}` : ''))
+		.join('')}</ul>`
+	const appareils = c.appareils?.length
+		? `<details data-cle="jellyfin-appareils"><summary>${plusieurs(c.appareils.length, 'appareil', 'appareils')}</summary><ul class="services">${c.appareils
+				.map((a) => ligne(recent(a.t, 30), esc(a.nom), esc([a.application, a.utilisateur].filter(Boolean).join(' · ')), quand(a.t), a.t ? jourHeure(a.t) : ''))
+				.join('')}</ul></details>`
+		: ''
+	return `<section class="carte ${c.etat}">${enteteMedia(c)}${stats}${lectures}${utilisateurs}${appareils}</section>`
+}
+
+const ETATS_LECTEUR = {playing: 'en lecture', paused: 'en pause', idle: 'inactif', off: 'éteint'}
+function carteMusique(c) {
+	const b = c.bibliotheque
+	const stats = b
+		? `<div class="stats trois">${stat('Artistes', nb(b.artistes))}${stat('Albums', nb(b.albums))}${stat('Morceaux', nb(b.morceaux))}</div>`
+		: ''
+	const lecteurs = `<h4>Lecteurs</h4><ul class="services">${(c.lecteurs ?? [])
+		.map((l) => {
+			const point = !l.disponible ? 'neutre' : l.etat === 'playing' ? 'maintenance' : 'ok'
+			const etat = !l.disponible ? 'indisponible' : !l.allume ? 'éteint' : (ETATS_LECTEUR[l.etat] ?? l.etat ?? '')
+			const detail = [l.etat === 'playing' || l.etat === 'paused' ? l.titre : null, l.groupe && 'groupe'].filter(Boolean).join(' · ')
+			const volume = l.disponible && l.allume && l.volume != null ? ` · ${nb(l.volume)} %` : ''
+			return ligne(point, esc(l.nom), esc(detail), `${esc(etat)}${volume}`)
+		})
+		.join('')}</ul>`
+	const fournisseurs = c.fournisseurs?.length
+		? `<details data-cle="musique-fournisseurs"><summary>${plusieurs(c.fournisseurs.length, 'fournisseur', 'fournisseurs')}${c.fournisseurs.some((f) => !f.disponible) ? ' · <span style="color:var(--attention)">indisponible(s)</span>' : ''}</summary><ul class="services">${c.fournisseurs
+				.map((f) => ligne(f.disponible ? 'ok' : 'attention', esc(f.nom), '', f.disponible ? esc(f.type === 'music' ? 'musique' : f.type === 'player' ? 'lecteurs' : f.type) : 'indisponible'))
+				.join('')}</ul></details>`
+		: ''
+	return `<section class="carte ${c.etat}">${enteteMedia(c)}${stats}${lecteurs}${fournisseurs}</section>`
+}
+
 // ---------- Aiguillage ----------
 
-const m = location.pathname.match(/^\/p\/([^/]+)/)
-const route = m ? tableau(decodeURIComponent(m[1])) : choixProfil()
-route.catch((erreur) => {
-	contenu.innerHTML = `<p class="erreur-texte">${esc(erreur.message)}</p><p><a href="/">Choisir un profil</a></p>`
-})
+afficher()

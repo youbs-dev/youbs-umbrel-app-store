@@ -1,19 +1,7 @@
 # Configuration d'Accueil. Les modifications sont prises en compte sans redemarrer.
 # Ce fichier est dans l'app Fichiers > Applications > youbs-accueil > data > config.yaml
 
-# Profils, sans mot de passe. Chacun a sa page : http://<umbrel>:8504/p/<id>
-# role : admin (voit tout), media, fichiers. masque : absent de l'ecran de choix.
-profils:
-  - id: brice
-    nom: Brice
-    role: admin
-    masque: true
-  - id: media
-    nom: Médias
-    role: media
-  - id: fichiers
-    nom: Fichiers maison
-    role: fichiers
+# Une seule page, sans mot de passe, avec trois onglets : Infrastructure, Medias, Fichiers maison.
 
 infrastructure:
   rafraichissement_s: 15
@@ -83,3 +71,23 @@ infrastructure:
     temperature_cpu: 80
     disque_plein: 85
     memoire_pleine: 90
+
+# Onglet Medias. Une carte reste « a configurer » tant que son adresse et sa cle sont vides.
+medias:
+  # Immich (NAS) : cle d'API creee par un compte admin (Parametres du compte > Cles API), avec les droits
+  # server.statistics, adminUser.read, adminSession.read, server.about, queue.read
+  immich:
+    url: http://192.168.1.20:2283
+    cle_api: ""
+    # Alerte si le dernier mobile d'un utilisateur ne s'est pas connecte depuis ce nombre de jours
+    alerte_mobile_j: 7
+  # Jellyfin (Umbrel) : Tableau de bord > Cles API
+  jellyfin:
+    url: http://host.docker.internal:8096
+    lien: http://umbrel.local:8096
+    cle_api: ""
+  # Music Assistant (Umbrel) : jeton longue duree cree dans le profil Music Assistant
+  music_assistant:
+    url: http://host.docker.internal:8095
+    lien: http://umbrel.local:8095
+    jeton: ""
