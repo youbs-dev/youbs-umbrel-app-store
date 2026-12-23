@@ -185,7 +185,7 @@ export function umbrel(config, s) {
 	}
 
 	mesures.disques = essayer(disquesHote) ?? essayer(disqueDonnees) ?? []
-	const sante = santeLocale()
+	const sante = santeLocale(config)
 	mesures.sante = sante.disques
 	mesures.raid = sante.raid
 	mesures.sante_info = sante.info
@@ -234,7 +234,13 @@ export function lireMdstat(texte) {
 const ORICO = process.env.ORICO_ETAT ?? `${HOTE}/home/umbrel/umbrel/app-data/youbs-psmqtt/data/etat/orico.json`
 const VOLUME_VIRTUEL = /H\/W RAID|USB3\.0 DISK/i
 
-function boitierOrico() {
+// Le numero de port de la puce ne suit pas l'ordre des tiroirs : emplacements (config.yaml) donne
+// l'emplacement physique de chaque port ; sans lui, on affiche le port.
+function boitierOrico(emplacements) {
+	const emplacement = (port) => {
+		const nom = String(emplacements[port] ?? '').trim()
+		return nom ? nom[0].toUpperCase() + nom.slice(1) : `Port ${port}`
+	}
 	const etat = essayer(() => JSON.parse(lire(ORICO)))
 	if (!etat) return null
 	const ancien = Date.now() - etat.t > 45 * 60_000
@@ -245,10 +251,11 @@ function boitierOrico() {
 		if (d.en_attente > 0) problemes.push(`${d.en_attente} secteur(s) en attente`)
 		if (d.non_corrigibles > 0) problemes.push(`${d.non_corrigibles} secteur(s) illisible(s)`)
 		return {
-			peripherique: `Orico, baie ${d.port}`,
+			peripherique: `Orico, port ${d.port}`,
 			modele: (d.modele ?? 'Disque').replace(/^WDC\s+/, ''),
 			modele_complet: d.modele ?? null,
-			baie: d.port,
+			emplacement: emplacement(d.port),
+			serie: d.serie ?? null,
 			type: 'HDD',
 			etat: d.sante !== 'OK' ? 'erreur' : problemes.length ? 'attention' : 'ok',
 			temperature: d.temperature,
@@ -264,7 +271,7 @@ function boitierOrico() {
 		prevus: r?.nb_disques ?? null,
 		presents: r?.disques?.length ?? null,
 		carte: r?.etat ?? 'Introuvable',
-		membres: (r?.disques ?? []).map((n) => `baie ${n}`),
+		membres: (r?.disques ?? []).map(emplacement),
 		membres_hs: [],
 		etat: !r ? 'erreur' : etat.raid_normal ? 'ok' : /reconstruction|extension|sauvegarde/i.test(r.etat) ? 'attention' : 'erreur',
 	}
@@ -272,7 +279,7 @@ function boitierOrico() {
 	return {disques, raid, info: ancien ? 'Boîtier Orico : dernière lecture il y a plus de 45 min' : null}
 }
 
-function santeLocale() {
+function santeLocale(config) {
 	const resultat = {disques: null, raid: null, info: null}
 	const smart = essayer(() => JSON.parse(lire(`${DONNEES}/smart.json`)))
 	if (smart) {
@@ -281,7 +288,7 @@ function santeLocale() {
 	} else resultat.info = 'Lecture SMART pas encore disponible'
 	const mdstat = essayer(() => lire(`${HOTE}/proc/mdstat`))
 	if (mdstat) resultat.raid = lireMdstat(mdstat)
-	const orico = boitierOrico()
+	const orico = boitierOrico(config.orico_emplacements ?? {})
 	if (orico) {
 		// Le disque virtuel du boitier est remplace par ses vrais disques.
 		const virtuel = (resultat.disques ?? []).find((d) => VOLUME_VIRTUEL.test(d.modele ?? ''))
@@ -402,7 +409,7 @@ function alertesSante(nom, mesures) {
 	const alertes = []
 	for (const d of [...(mesures.sante ?? []), ...(mesures.raid ?? []).flatMap((g) => g.disques ?? [])]) {
 		if (d.etat === 'erreur' || d.etat === 'attention')
-			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.baie != null ? `Orico baie ${d.baie} (${d.modele})` : `${d.modele}${d.peripherique?.startsWith('/dev') ? ` (${d.peripherique})` : ''}`} : ${d.problemes.join(', ')}`})
+			alertes.push({niveau: d.etat, texte: `${nom} : disque ${d.emplacement ? `Orico ${d.emplacement.toLowerCase()} (${d.modele}${d.serie ? `, n° ${d.serie}` : ''})` : `${d.modele}${d.peripherique?.startsWith('/dev') ? ` (${d.peripherique})` : ''}`} : ${d.problemes.join(', ')}`})
 	}
 	for (const g of mesures.raid ?? []) {
 		if (g.etat === 'erreur')

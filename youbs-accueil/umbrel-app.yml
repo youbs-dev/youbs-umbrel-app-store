@@ -4,7 +4,7 @@ name: Accueil
 tagline: La page d'accueil de la maison
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.28"
+version: "0.1.29"
 port: 8504
 description: >-
   Accueil est la page d'accueil de la maison : une seule page, sans mot de passe, avec trois onglets
@@ -37,7 +37,8 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Immich : une seule ligne par utilisateur, avec son appareil le plus récent.
+  Boîtier Orico : numéro de série de chaque disque, et emplacement réel à renseigner dans config.yaml
+  (umbrel > orico_emplacements). Sans ce réglage, le numéro affiché est celui du port de la puce.
 dependencies: []
 path: ""
 defaultUsername: ""

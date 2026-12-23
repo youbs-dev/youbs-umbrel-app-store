@@ -11,6 +11,9 @@ infrastructure:
   umbrel:
     nom: Umbrel
     lien: http://umbrel.local
+    # Boitier RAID Orico : emplacement physique de chaque port de la puce (l'ordre des ports ne suit
+    # pas celui des tiroirs). Un port absent s'affiche « Port N ». Exemple : {1: milieu, 5: haut}
+    orico_emplacements: {}
 
   # NAS ZimaOS, via Glances (port 61208). api : 4 pour Glances 4.x, 5 pour Glances 5.x
   zimaos:
