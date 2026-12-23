@@ -341,8 +341,9 @@ function ligneDisque(d, enfant) {
 		.filter(Boolean)
 		.join(' · ')
 	const probleme = d.problemes?.length ? `<div class="probleme">${esc(d.problemes.join(', '))}</div>` : ''
-	const nom = d.baie != null ? `Baie ${esc(d.baie)} · ${esc(d.modele)}` : esc(d.modele)
-	return `<li${enfant ? ' class="enfant"' : ''}><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.modele_complet ?? d.modele)} (${esc(d.peripherique)})">${nom}${probleme}</span><span class="info">${detail}</span></li>`
+	const nom = d.emplacement ? `${esc(d.emplacement)} · ${esc(d.modele)}` : esc(d.modele)
+	const serie = d.serie ? `<div class="discret" style="font-size:12px">n° ${esc(d.serie)}</div>` : ''
+	return `<li${enfant ? ' class="enfant"' : ''}><span class="point ${d.etat}"></span><span class="nom" title="${esc(d.modele_complet ?? d.modele)} (${esc(d.peripherique)})">${nom}${serie}${probleme}</span><span class="info">${detail}</span></li>`
 }
 
 // Ligne d'un RAID suivie de ses disques en sous-groupe.
