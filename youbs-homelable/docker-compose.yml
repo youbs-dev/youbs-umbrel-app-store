@@ -1,0 +1,51 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      # Format : <id-app>_<nom-du-service>_1
+      APP_HOST: youbs-homelable_web_1
+      APP_PORT: 80
+
+  web:
+    image: ghcr.io/pouzor/homelable-frontend:4.0.0
+    restart: unless-stopped
+    environment:
+      # Le backend tourne dans le reseau de l'hote : nginx le joint par la
+      # passerelle du reseau Docker d'Umbrel
+      BACKEND_UPSTREAM: 10.21.0.1:8507
+    depends_on:
+      - backend
+
+  backend:
+    image: ghcr.io/pouzor/homelable-backend:4.0.0
+    # Reseau de l'hote : depuis un reseau Docker, le scanner ne voit jamais les
+    # adresses MAC, et un appareil qui change d'IP reviendrait en double.
+    network_mode: "host"
+    cap_add:
+      - NET_RAW
+    restart: unless-stopped
+    # Homelable attend un hash bcrypt : il est calcule au demarrage a partir du mot
+    # de passe genere par Umbrel. L'API n'ecoute que sur la passerelle Docker
+    # (10.21.0.1), pas sur l'IP d'Umbrel ; 8000 est trop courant sur l'hote.
+    command:
+      - sh
+      - -c
+      - |
+        AUTH_PASSWORD_HASH="$$(python -c 'import bcrypt, os; print(bcrypt.hashpw(os.environ["MOT_DE_PASSE"].encode()[:72], bcrypt.gensalt()).decode())')" || exit 1
+        export AUTH_PASSWORD_HASH
+        unset MOT_DE_PASSE
+        exec uvicorn app.main:app --host 10.21.0.1 --port 8507
+    environment:
+      TZ: Europe/Paris
+      SECRET_KEY: ${APP_SEED}
+      AUTH_USERNAME: admin
+      MOT_DE_PASSE: ${APP_PASSWORD}
+      SQLITE_PATH: /app/data/homelab.db
+      # Reseau local a scanner
+      SCANNER_RANGES: '["192.168.31.0/24"]'
+      # Adresses d'acces a l'app : sans la bonne adresse ici, la page s'ouvre mais
+      # l'etat en direct des appareils (WebSocket) est refuse
+      CORS_ORIGINS: '["http://umbrel.local:8506","http://umbrel:8506","http://${DEVICE_DOMAIN_NAME}:8506","http://192.168.31.144:8506","http://192.168.31.145:8506","http://100.64.0.4:8506","https://homelable.home.youbs.fr"]'
+    volumes:
+      - ${APP_DATA_DIR}/data:/app/data

@@ -1,0 +1,36 @@
+manifestVersion: 1
+id: youbs-homelable
+name: Homelable
+tagline: Cartographiez, documentez et surveillez votre homelab
+icon: https://raw.githubusercontent.com/Pouzor/homelable/v4.0.0/docs/logo/icon-512.svg
+category: networking
+version: "4.0.0"
+port: 8506
+description: >-
+  Homelable dessine la carte de votre réseau : il scanne le réseau local, identifie les appareils et leurs services,
+  puis vérifie en continu qu'ils répondent. S'y ajoutent des plans de baies avec le câblage, une documentation en
+  markdown pour chaque appareil, et des imports depuis UniFi, OPNsense, Proxmox, Zigbee2MQTT, Z-Wave ou Tailscale.
+
+
+  Connexion : utilisateur « admin », avec le mot de passe affiché par Umbrel à l'ouverture de l'app.
+
+
+  Le réseau scanné est 192.168.31.0/24. Lancez le premier scan avec « Scan Network » dans la barre latérale, puis
+  approuvez les appareils trouvés pour les placer sur la carte.
+
+
+  Le scanner tourne sur le réseau de l'hôte pour lire les adresses MAC : un appareil qui change d'IP est ainsi
+  reconnu au lieu d'être ajouté en double.
+developer: Pouzor
+website: https://github.com/Pouzor/homelable
+submitter: youbs
+submission: https://github.com/youbs-dev/youbs-umbrel-app-store
+repo: https://github.com/Pouzor/homelable
+support: https://github.com/Pouzor/homelable/issues
+gallery: []
+releaseNotes: >-
+  Première version dans ce store : https://github.com/Pouzor/homelable/releases/tag/v4.0.0
+dependencies: []
+path: ""
+defaultUsername: "admin"
+deterministicPassword: true
