@@ -36,6 +36,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Widget CPU | `youbs-cpu-widget` | 1.0.0 |
 | Accueil (test) | `youbs-accueil` | 0.1.28 |
 | Sauvegardes | `youbs-sauvegardes` | 0.1.0 |
+| Homelable | `youbs-homelable` | 4.0.0 |
 
 ## Ajouter ce store dans Umbrel
 
