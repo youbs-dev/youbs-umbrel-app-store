@@ -1,4 +1,4 @@
-// Page d'Accueil : une seule page, trois onglets (#infrastructure, #medias, #fichiers).
+// Page d'Accueil : une seule page, quatre onglets (#infrastructure, #medias, #fichiers, #reseau).
 const contenu = document.getElementById('contenu')
 const onglets = document.getElementById('onglets')
 
@@ -17,6 +17,7 @@ const PARTIES = [
 	['infrastructure', 'Infrastructure'],
 	['medias', 'Médias'],
 	['fichiers', 'Fichiers maison'],
+	['reseau', 'Réseau'],
 ]
 
 async function api(chemin, options) {
@@ -40,9 +41,11 @@ function afficher() {
 		([cle, nom]) => `<a href="#${cle}" ${cle === partie ? 'aria-current="page"' : ''}>${esc(nom)}</a>`,
 	).join('')
 	clearTimeout(minuterie)
+	document.body.classList.toggle('pleine-largeur', partie === 'reseau')
 	if (nouvelle) contenu.innerHTML = '<p class="discret">Chargement…</p>'
 	if (partie === 'infrastructure') return infrastructure()
 	if (partie === 'medias') return vueMedias()
+	if (partie === 'reseau') return vueReseau()
 	contenu.innerHTML = `<p class="bientot">La partie « ${esc(PARTIES.find(([c]) => c === partie)?.[1] ?? '')} » arrive dans une prochaine version.</p>`
 }
 window.addEventListener('hashchange', afficher)
@@ -812,6 +815,52 @@ function carteMusique(c) {
 				.join('')}</ul></details>`
 		: ''
 	return `<section class="carte ${c.etat}">${enteteMedia(c)}${stats}${lecteurs}${fournisseurs}</section>`
+}
+
+// ---------- Onglet Reseau : carte de Homelable (Live View) ----------
+
+// Adresse de la carte pour ce navigateur. Homelable et Accueil sont sur le meme serveur : on garde
+// le nom ou l'IP deja utilises pour ouvrir Accueil (umbrel.local, IP locale, Tailscale). En https,
+// le navigateur refuse une page http dans le cadre : il faut l'adresse https de Homelable.
+function adresseCarte({lien, lien_https}) {
+	const carte = new URL(lien)
+	if (!/^https?:$/.test(carte.protocol) || !carte.searchParams.get('key')) throw new Error('lien sans clé')
+	if (location.protocol !== 'https:') {
+		if (carte.protocol === 'http:') carte.hostname = location.hostname
+		return carte.href
+	}
+	if (carte.protocol === 'https:') return carte.href
+	if (!lien_https) return null
+	return new URL(`/view${carte.search}`, lien_https).href
+}
+
+async function vueReseau() {
+	const message = (texte) => (contenu.innerHTML = `<p class="bientot">${texte}</p>`)
+	let donnees
+	try {
+		donnees = await api('/api/reseau')
+	} catch (erreur) {
+		if (partieAffichee === 'reseau') message(`Impossible de lire la configuration : ${esc(erreur.message)}`)
+		return
+	}
+	if (partieAffichee !== 'reseau') return
+	if (donnees.erreur_config) return message(esc(donnees.erreur_config))
+	if (!donnees.lien)
+		return message('Carte à configurer : dans Homelable, cliquez sur « View », puis collez l’adresse ouverte dans config.yaml, à la rubrique homelable.')
+	let adresse
+	try {
+		adresse = adresseCarte(donnees)
+	} catch {
+		return message('Le lien de Homelable dans config.yaml n’est pas valide : il doit contenir « /view?key= ».')
+	}
+	if (!adresse) return message('Accueil est ouvert en https : renseignez aussi lien_https dans config.yaml, à la rubrique homelable.')
+	contenu.innerHTML = `
+		<div class="barre-carte"><span class="discret">Lecture seule. Un clic sur un appareil ouvre son adresse.</span>
+			<button type="button" id="recharger">Actualiser</button>
+			<a href="${lienSur(adresse)}" target="_blank" rel="noopener noreferrer">Plein écran</a></div>
+		<iframe class="carte-reseau" title="Carte du réseau" src="${lienSur(adresse)}" referrerpolicy="no-referrer"></iframe>`
+	const cadre = contenu.querySelector('iframe')
+	contenu.querySelector('#recharger').addEventListener('click', () => (cadre.src = adresse))
 }
 
 // ---------- Aiguillage ----------

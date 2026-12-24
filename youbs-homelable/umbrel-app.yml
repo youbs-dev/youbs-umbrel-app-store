@@ -4,7 +4,7 @@ name: Homelable
 tagline: Cartographiez, documentez et surveillez votre homelab
 icon: https://raw.githubusercontent.com/Pouzor/homelable/v4.0.0/docs/logo/icon-512.svg
 category: networking
-version: "4.0.0"
+version: "4.0.0.1"
 port: 8506
 description: >-
   Homelable dessine la carte de votre réseau : il scanne le réseau local, identifie les appareils et leurs services,
@@ -21,6 +21,10 @@ description: >-
 
   Le scanner tourne sur le réseau de l'hôte pour lire les adresses MAC : un appareil qui change d'IP est ainsi
   reconnu au lieu d'être ajouté en double.
+
+
+  Live View : le bouton « View » ouvre la carte affichée en lecture seule, à une adresse qui contient une clé secrète.
+  Toute personne qui a ce lien voit la carte sans se connecter, avec les noms et les adresses IP des appareils.
 developer: Pouzor
 website: https://github.com/Pouzor/homelable
 submitter: youbs
@@ -29,7 +33,7 @@ repo: https://github.com/Pouzor/homelable
 support: https://github.com/Pouzor/homelable/issues
 gallery: []
 releaseNotes: >-
-  Première version dans ce store : https://github.com/Pouzor/homelable/releases/tag/v4.0.0
+  Live View est activé : le bouton « View » ouvre la carte en lecture seule, et Accueil peut l'afficher.
 dependencies: []
 path: ""
 defaultUsername: "admin"

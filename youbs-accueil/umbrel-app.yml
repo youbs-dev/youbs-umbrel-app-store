@@ -4,11 +4,11 @@ name: Accueil
 tagline: La page d'accueil de la maison
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.28"
+version: "0.1.29"
 port: 8504
 description: >-
-  Accueil est la page d'accueil de la maison : une seule page, sans mot de passe, avec trois onglets
-  (Infrastructure, Médias, Fichiers maison).
+  Accueil est la page d'accueil de la maison : une seule page, sans mot de passe, avec quatre onglets
+  (Infrastructure, Médias, Fichiers maison, Réseau).
 
 
   Version de test. L'onglet Médias montre Immich (utilisateurs, place, appareils et dernière connexion),
@@ -21,6 +21,11 @@ description: >-
   Au premier lancement, Accueil écrit sa configuration dans l'app Fichiers > Applications > youbs-accueil >
   data > config.yaml. Renseignez-y les adresses, le jeton de Home Assistant, le mot de passe de Pi-hole et
   la clé d'API d'Uptime Kuma. Les modifications sont prises en compte sans redémarrer.
+
+
+  L'onglet Réseau montre la carte de Homelable en lecture seule. Collez son lien Live View (bouton « View » de
+  Homelable) dans config.yaml, à la rubrique homelable. Accueil étant sans mot de passe, toute personne qui l'ouvre
+  voit la carte.
 
 
   Santé des disques : un petit service à part lit l'état SMART de chaque disque toutes les 30 minutes (il
@@ -37,7 +42,8 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Immich : une seule ligne par utilisateur, avec son appareil le plus récent.
+  Nouvel onglet Réseau : la carte de Homelable en lecture seule. Demande Homelable 4.0.0.1 et son lien Live View
+  dans config.yaml (rubrique homelable).
 dependencies: []
 path: ""
 defaultUsername: ""

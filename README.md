@@ -34,9 +34,9 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Staaash | `youbs-staaash` | 2.1.0 |
 | Homepage | `youbs-homepage` | 2.10.0 |
 | Widget CPU | `youbs-cpu-widget` | 1.0.0 |
-| Accueil (test) | `youbs-accueil` | 0.1.28 |
+| Accueil (test) | `youbs-accueil` | 0.1.29 |
 | Sauvegardes | `youbs-sauvegardes` | 0.1.0 |
-| Homelable | `youbs-homelable` | 4.0.0 |
+| Homelable | `youbs-homelable` | 4.0.0.1 |
 
 ## Ajouter ce store dans Umbrel
 

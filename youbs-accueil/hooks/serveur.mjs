@@ -1,4 +1,4 @@
-// Accueil : page d'accueil de la maison, une seule page a trois onglets, sans mot de passe.
+// Accueil : page d'accueil de la maison, une seule page a quatre onglets, sans mot de passe.
 // Ce dossier hooks/ est recopie par Umbrel a chaque mise a jour (contrairement a data/) :
 // tout le code de l'app est donc ici. Umbrel ne l'execute pas, c'est le conteneur qui le lance.
 import {createServer} from 'node:http'
@@ -267,6 +267,11 @@ createServer(async (requete, reponse) => {
 		if (chemin === '/api/medias') {
 			if (!etatMedias) await collecterMedias()
 			return envoyerJson(reponse, 200, {...etatMedias, erreur_config: configErreur})
+		}
+		if (chemin === '/api/reseau') {
+			chargerConfig()
+			const {lien, lien_https} = config.homelable ?? {}
+			return envoyerJson(reponse, 200, {lien: lien || null, lien_https: lien_https || null, erreur_config: configErreur})
 		}
 		if ((chemin === '/api/alertes/vues' || chemin === '/api/alertes/revoir') && requete.method === 'POST') {
 			const corps = await lireCorps(requete)

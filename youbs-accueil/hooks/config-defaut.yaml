@@ -1,7 +1,7 @@
 # Configuration d'Accueil. Les modifications sont prises en compte sans redemarrer.
 # Ce fichier est dans l'app Fichiers > Applications > youbs-accueil > data > config.yaml
 
-# Une seule page, sans mot de passe, avec trois onglets : Infrastructure, Medias, Fichiers maison.
+# Une seule page, sans mot de passe, avec quatre onglets : Infrastructure, Medias, Fichiers maison, Reseau.
 
 infrastructure:
   rafraichissement_s: 15
@@ -91,3 +91,12 @@ medias:
     url: http://host.docker.internal:8896
     lien: http://umbrel.local:8896
     jeton: ""
+
+# Onglet Reseau : la carte de Homelable en lecture seule (Live View).
+# Dans Homelable, ouvrir le bon canevas, cliquer sur View, puis coller ici l'adresse de la page ouverte.
+# Le lien contient une cle : toute personne qui ouvre Accueil voit la carte et peut lire cette cle.
+homelable:
+  # Exemple : http://umbrel.local:8506/view?key=...&design=...
+  lien: ""
+  # Facultatif : adresse de Homelable en https, utilisee quand Accueil est lui-meme ouvert en https
+  lien_https: ""

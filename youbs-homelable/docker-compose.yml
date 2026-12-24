@@ -6,6 +6,9 @@ services:
       # Format : <id-app>_<nom-du-service>_1
       APP_HOST: youbs-homelable_web_1
       APP_PORT: 80
+      # Live View (carte en lecture seule, protegee par sa cle) : sans connexion Umbrel,
+      # pour l'afficher dans Accueil. Tout le reste garde la connexion Umbrel.
+      PROXY_AUTH_WHITELIST: "/view,/assets/*,/api/v1/liveview"
 
   web:
     image: ghcr.io/pouzor/homelable-frontend:4.0.0
@@ -35,6 +38,11 @@ services:
         AUTH_PASSWORD_HASH="$$(python -c 'import bcrypt, os; print(bcrypt.hashpw(os.environ["MOT_DE_PASSE"].encode()[:72], bcrypt.gensalt()).decode())')" || exit 1
         export AUTH_PASSWORD_HASH
         unset MOT_DE_PASSE
+        # Cle de Live View, propre a cette installation et toujours la meme. Elle est
+        # derivee du secret de l'app : rien a saisir, et rien dans ce depot public.
+        # Le bouton View de Homelable ouvre le lien complet.
+        LIVEVIEW_KEY="$$(python -c 'import hashlib, hmac, os; print(hmac.new(os.environ["SECRET_KEY"].encode(), b"liveview", hashlib.sha256).hexdigest())')" || exit 1
+        export LIVEVIEW_KEY
         exec uvicorn app.main:app --host 10.21.0.1 --port 8507
     environment:
       TZ: Europe/Paris
