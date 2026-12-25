@@ -4,7 +4,7 @@ name: Pocket ID
 tagline: Connexion unique (SSO) à vos applis, par passkey et sans mot de passe
 icon: https://raw.githubusercontent.com/pocket-id/pocket-id/main/frontend/static/img/static-logo.svg
 category: networking
-version: "3.3.0"
+version: "3.4.0"
 port: 8494
 description: >-
   Pocket ID est un fournisseur d'identité OpenID Connect (OIDC) léger. Vous vous identifiez une seule fois, avec une
@@ -26,7 +26,7 @@ repo: https://github.com/pocket-id/pocket-id
 support: https://github.com/pocket-id/pocket-id/issues
 gallery: []
 releaseNotes: >-
-  Mise a jour vers v3.3.0 : https://github.com/pocket-id/pocket-id/releases/tag/v3.3.0
+  Mise a jour vers v3.4.0 : https://github.com/pocket-id/pocket-id/releases/tag/v3.4.0
 dependencies: []
 path: ""
 defaultUsername: ""
