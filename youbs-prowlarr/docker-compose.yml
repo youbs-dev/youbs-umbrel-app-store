@@ -11,7 +11,7 @@ services:
   # Paquet officiel Umbrel sans la dependance a Transmission ni le conteneur
   # "mac" (media-app-configurator) : rien n'est configure automatiquement.
   server:
-    image: linuxserver/prowlarr:version-3.1.0.5799@sha256:425932f2e287921add8ce5378730de5120e4375f697006d948f1cd6abc209f67
+    image: linuxserver/prowlarr:version-3.2.1.5871@sha256:e89b1e7cabe90c1764742170febaaf01bb8feb2e59c1bbcdb76a3db20fd33c3f
     restart: on-failure
     environment:
       - PUID=1000
