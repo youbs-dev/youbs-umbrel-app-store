@@ -4,7 +4,7 @@ name: Homepage
 tagline: Le tableau de bord du homelab, avec l'état et les chiffres de chaque service
 icon: https://raw.githubusercontent.com/gethomepage/homepage/main/public/android-chrome-512x512.png
 category: developer
-version: "2.10.0"
+version: "2.11.0"
 port: 8496
 description: >-
   Homepage est une page d'accueil pour votre homelab : chaque service y a sa tuile, avec une pastille d'état et
@@ -28,7 +28,7 @@ repo: https://github.com/gethomepage/homepage
 support: https://github.com/gethomepage/homepage/issues
 gallery: []
 releaseNotes: >-
-  Première version dans le store youbs (Homepage 2.10.0), préconfigurée pour les apps de ce Umbrel.
+  Mise a jour vers v2.11.0 : https://github.com/gethomepage/homepage/releases/tag/v2.11.0
 dependencies: []
 path: ""
 defaultUsername: ""
