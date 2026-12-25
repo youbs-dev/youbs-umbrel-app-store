@@ -84,7 +84,7 @@ services:
     command: ["sh", "-c", "printf '%s' \"$$CADDYFILE\" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile"]
 
   frontend:
-    image: letehaha/budget-tracker-fe:v0.36.3
+    image: letehaha/budget-tracker-fe:v0.37.0
     restart: unless-stopped
     depends_on:
       backend:
@@ -100,7 +100,7 @@ services:
       API_VER: /api/v1
 
   backend:
-    image: letehaha/budget-tracker-be:v0.36.3
+    image: letehaha/budget-tracker-be:v0.37.0
     restart: unless-stopped
     depends_on:
       permissions:
