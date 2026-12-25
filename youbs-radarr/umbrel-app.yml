@@ -4,7 +4,7 @@ name: Radarr
 tagline: Gestionnaire de collection de films, sans Transmission
 icon: https://getumbrel.github.io/umbrel-apps-gallery/radarr/icon.svg
 category: media
-version: "7.0.3"
+version: "7.1.2"
 port: 8484
 description: >-
   Radarr est un gestionnaire de collection de films. Il surveille les sorties, envoie les téléchargements au client de votre choix, puis range et renomme les fichiers dans votre bibliothèque.
@@ -25,7 +25,7 @@ gallery:
   - https://getumbrel.github.io/umbrel-apps-gallery/radarr/2.jpg
   - https://getumbrel.github.io/umbrel-apps-gallery/radarr/3.jpg
 releaseNotes: >-
-  Mise a jour vers v7.0.3.10918 : https://github.com/Radarr/Radarr/releases/tag/v7.0.3.10918
+  Mise a jour vers v7.1.2.11103 : https://github.com/Radarr/Radarr/releases/tag/v7.1.2.11103
 dependencies: []
 path: ""
 defaultUsername: ""
