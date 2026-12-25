@@ -4,11 +4,11 @@ name: Widget CPU
 tagline: Température et consommation du processeur sur le bureau d'Umbrel
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-cpu-widget/icon.svg
 category: developer
-version: "1.0.0"
+version: "1.1.0"
 port: 8503
 description: >-
-  Ajoute à umbrelOS un widget qui affiche la température du processeur, sa consommation en watts,
-  sa charge et la mémoire utilisée, actualisées toutes les 5 secondes.
+  Ajoute à umbrelOS un widget qui affiche la charge du processeur, sa température et sa consommation
+  en watts, actualisées toutes les 5 secondes. Un clic ouvre « Utilisation en direct ».
 
 
   Pour l'afficher : clic droit sur le bureau d'Umbrel > Modifier les widgets, puis choisir Widget CPU.
@@ -25,30 +25,22 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-cpu-wi
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Première version : température, puissance, charge et mémoire.
+  Même présentation que les widgets Storage et Memory : la charge en grand, la température et la
+  puissance en dessous. La mémoire est retirée. Un clic ouvre « Utilisation en direct ».
 dependencies: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
 widgets:
   - id: "cpu"
-    type: "four-stats"
+    type: "text-with-progress"
     refresh: "5s"
     endpoint: "server:3000/widgets/cpu"
-    link: ""
+    link: "/utilisation"
     example:
-      type: "four-stats"
+      type: "text-with-progress"
       link: ""
-      items:
-        - title: "Température"
-          text: "40"
-          subtext: "°C"
-        - title: "Puissance"
-          text: "12,4"
-          subtext: "W"
-        - title: "Charge"
-          text: "5"
-          subtext: "%"
-        - title: "Mémoire"
-          text: "11,6"
-          subtext: "Go"
+      title: "CPU"
+      text: "5 %"
+      progressLabel: "40 °C · 12,4 W"
+      progress: 0.05

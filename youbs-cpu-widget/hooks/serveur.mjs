@@ -57,20 +57,12 @@ function tempsCpu() {
 	return {inactif, total: inactif + user + nice + system + irq + softirq + steal}
 }
 
-function memoire() {
-	const infos = lire(`${PROC}/meminfo`)
-	const octets = (cle) => Number(infos.match(new RegExp(`^${cle}:\\s+(\\d+)`, 'm'))[1]) * 1024
-	const total = octets('MemTotal')
-	return {total, utilisee: total - octets('MemAvailable')}
-}
-
-const mesures = {temperature: null, watts: null, charge: null, memoire: null}
+const mesures = {temperature: null, watts: null, charge: null}
 let energieAvant = essayer('Consommation', energie)
 let cpuAvant = essayer('Charge', tempsCpu)
 
 function mesurer() {
 	mesures.temperature = essayer('Temperature', temperature)
-	mesures.memoire = essayer('Memoire', memoire)
 
 	const energieApres = essayer('Consommation', energie)
 	mesures.watts = energieAvant && energieApres ? watts(energieAvant, energieApres) : null
@@ -88,11 +80,38 @@ const nombre = (valeur, decimales = 0) =>
 		: valeur.toLocaleString('fr-FR', {minimumFractionDigits: decimales, maximumFractionDigits: decimales})
 
 const elements = () => [
+	{title: 'Charge', text: nombre(mesures.charge), subtext: '%'},
 	{title: 'Température', text: nombre(mesures.temperature), subtext: '°C'},
 	{title: 'Puissance', text: nombre(mesures.watts, 1), subtext: 'W'},
-	{title: 'Charge', text: nombre(mesures.charge), subtext: '%'},
-	{title: 'Mémoire', text: nombre(mesures.memoire && mesures.memoire.utilisee / 1e9, 1), subtext: 'Go'},
 ]
+
+// Meme presentation que les widgets Storage et Memory d'umbrelOS.
+const widget = () => ({
+	type: 'text-with-progress',
+	// refresh est obligatoire dans la reponse : umbrelOS le lit ici.
+	refresh: '5s',
+	link: '/utilisation',
+	title: 'CPU',
+	text: `${nombre(mesures.charge)} %`,
+	progressLabel: `${nombre(mesures.temperature)} °C · ${nombre(mesures.watts, 1)} W`,
+	progress: Number(((mesures.charge ?? 0) / 100).toFixed(2)),
+})
+
+// umbrelOS ouvre toujours le lien d'un widget d'application dans un nouvel
+// onglet, sur le port de l'application. Cette page affiche « Utilisation en
+// direct » dans l'onglet d'Umbrel puis se ferme. Sans acces a cet onglet, elle
+// y va elle-meme.
+const utilisation = `<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Utilisation en direct</title>
+<style>body{background:#111}</style></head><body><script>
+const cible = location.protocol + '//' + location.hostname + '/?dialog=live-usage&live-usage-tab=cpu'
+if (window.opener) {
+	window.opener.location.href = cible
+	window.close()
+} else {
+	location.replace(cible)
+}
+</script></body></html>`
 
 const page = () => `<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -106,8 +125,10 @@ small{font-size:18px;color:#aaa}</style></head><body><dl>${elements()
 createServer((requete, reponse) => {
 	if (requete.url === '/widgets/cpu') {
 		reponse.setHeader('content-type', 'application/json; charset=utf-8')
-		// refresh est obligatoire dans la reponse : umbrelOS le lit ici.
-		reponse.end(JSON.stringify({type: 'four-stats', refresh: '5s', link: '', items: elements()}))
+		reponse.end(JSON.stringify(widget()))
+	} else if (requete.url === '/utilisation') {
+		reponse.setHeader('content-type', 'text/html; charset=utf-8')
+		reponse.end(utilisation)
 	} else if (requete.url === '/') {
 		reponse.setHeader('content-type', 'text/html; charset=utf-8')
 		reponse.end(page())
