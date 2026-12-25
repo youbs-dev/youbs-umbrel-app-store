@@ -16,7 +16,7 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*,/health"
 
   server:
-    image: ghcr.io/maziggy/bambuddy:1.4.0@sha256:8dfabc059864b353b277927d2cea31f10722b465d849857468e0ffa0f7f018e2
+    image: maziggy/bambuddy:1.4.1@sha256:0dae08ffdff5b22d5e602879d6e332dc0cec87d99991ed60a5060ce27aeb8a9a
     # Reseau de l'hote : l'imprimante virtuelle doit ecouter sur l'IP d'Umbrel
     # (192.168.31.144) pour que Bambu Studio la trouve (SSDP) et s'y connecte
     # (MQTT 8883, FTPS 990 + ports passifs, bind 3000/3002, camera 6000).

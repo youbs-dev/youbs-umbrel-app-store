@@ -10,7 +10,7 @@ services:
       PROXY_AUTH_WHITELIST: "/api/*"
 
   server:
-    image: holyarrs/holyarrs:1.4.12
+    image: holyarrs/holyarrs:1.4.14
     restart: unless-stopped
     environment:
       PUID: 1000

@@ -4,7 +4,7 @@ name: Dawarich
 tagline: Votre historique de localisation, en privé
 icon: https://raw.githubusercontent.com/dennysubke/dennys-umbrel-app-gallery/main/denny-dawarich/logo.png
 category: files
-version: "1.26.0"
+version: "1.26.2"
 port: 8955
 description: >-
   Dawarich permet d'enregistrer, d'explorer et de revivre votre historique de localisation, de façon privée. Vos déplacements sont collectés en continu et transformés en une chronologie interactive : chaque lieu visité y apparaît, et vous pouvez naviguer vers n'importe quelle date pour retrouver vos trajets.
@@ -26,7 +26,7 @@ support: https://github.com/Freika/dawarich/issues
 gallery:
   - https://i.imgur.com/yyVG0Jb.jpeg
 releaseNotes: >-
-  Mise a jour vers 1.26.0 : https://github.com/Freika/dawarich/releases/tag/1.26.0
+  Mise a jour vers 1.26.2. Sauvegardez la base et les fichiers importés avant de mettre à jour : cette version modifie la base de données au premier démarrage. Détails : https://github.com/Freika/dawarich/releases/tag/1.26.2
 dependencies: []
 path: ""
 defaultUsername: "demo@dawarich.app"
