@@ -12,7 +12,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Rclone Seedbox | `youbs-rclone` | 1.76.1.1 |
 | wger | `youbs-wger` | 2.7.1 |
 | Lab Inventory | `youbs-lab-inventory` | 0.9.4 |
-| Headscale (+ Headplane) | `youbs-headscale` | 0.29.9 |
+| Headscale (+ Headplane) | `youbs-headscale` | 0.29.9.1 |
 | Tailscale (Headscale) | `youbs-tailscale` | 1.106.6 |
 | Pi-hole (eno1) | `youbs-pihole` | 2026.12.0 |
 | Radarr | `youbs-radarr` | 7.1.2 |
