@@ -6,7 +6,6 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 
 | App | ID | Version |
 | --- | --- | --- |
-| Watcharr | `youbs-watcharr` | 4.3.0.1 |
 | Dawarich | `youbs-dawarich` | 1.26.5 |
 | Bambuddy | `youbs-bambuddy` | 1.4.1 |
 | Rclone Seedbox | `youbs-rclone` | 1.76.1.1 |
@@ -61,11 +60,10 @@ nécessaire à l'app doit être copié ou généré par `hooks/pre-start`.
 | --- | --- | --- |
 | Lab Inventory | `src/lab-inventory/` | image `ghcr.io/youbs-dev/lab-inventory` |
 | Suivi de prix | `src/suivi-prix/` | image `ghcr.io/youbs-dev/suivi-prix` |
-| Watcharr (correctifs) | `src/watcharr/` | image `ghcr.io/youbs-dev/watcharr` |
 | Accueil | `youbs-accueil/hooks/` | livrée avec l'app |
 | Widget CPU | `youbs-cpu-widget/hooks/` | livrée avec l'app |
 | Sauvegardes | `youbs-sauvegardes/hooks/` | livrée avec l'app |
 
 Les images sont construites par GitHub Actions à chaque modification sur `main`, avec le tag de la version indiquée dans
 `umbrel-app.yml`. Pour publier une nouvelle version : modifier le code, augmenter `version` dans `umbrel-app.yml` et mettre
-le même tag d'image dans `docker-compose.yml`. Pour Watcharr, voir aussi `src/watcharr/README.md`.
+le même tag d'image dans `docker-compose.yml`.
