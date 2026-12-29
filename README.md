@@ -25,7 +25,6 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Notesnook (serveur de synchro) | `youbs-notesnook` | 1.0-beta.38 |
 | UniFi Network | `youbs-unifi` | 10.6.111 |
 | Pingvin Share X | `youbs-pingvin-share-x` | 2.3.0 |
-| File Browser (partage) | `youbs-filebrowser` | 2.63.23 |
 | Overlook | `youbs-overlook` | 0.9.0 |
 | HolyArrs | `youbs-holyarrs` | 1.4.16 |
 | Valet | `youbs-valet` | 0.10.0 |
