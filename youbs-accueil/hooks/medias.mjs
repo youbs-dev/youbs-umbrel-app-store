@@ -2,7 +2,7 @@
 // L'app ne fait que lire. Les cles d'API restent ici, cote serveur.
 const DELAI_MS = 8000
 
-async function lire(url, options = {}) {
+export async function lire(url, options = {}) {
 	let reponse
 	try {
 		reponse = await fetch(url, {...options, signal: AbortSignal.timeout(DELAI_MS)})
@@ -18,16 +18,16 @@ async function lire(url, options = {}) {
 	return reponse.json()
 }
 
-const base = (url) => String(url ?? '').replace(/\/+$/, '')
-const date = (v) => (v ? Date.parse(v) || null : null)
+export const base = (url) => String(url ?? '').replace(/\/+$/, '')
+export const date = (v) => (v ? Date.parse(v) || null : null)
 const JOUR = 86_400_000
 
-function carte(donnees) {
+export function carte(donnees) {
 	const alertes = donnees.alertes ?? []
 	const etat = alertes.some((a) => a.niveau === 'erreur') ? 'erreur' : alertes.some((a) => a.niveau === 'attention') ? 'attention' : 'ok'
 	return {etat, maj: Date.now(), ...donnees, alertes}
 }
-const enErreur = (cle, nom, lien, erreur) =>
+export const enErreur = (cle, nom, lien, erreur) =>
 	carte({cle, nom, lien, alertes: [{niveau: 'erreur', texte: `${nom} injoignable : ${erreur.message ?? erreur}`}]})
 const nonConfigure = (cle, nom, quoi) => ({cle, nom, etat: null, info: `À configurer : ${quoi} dans config.yaml (partie medias)`})
 

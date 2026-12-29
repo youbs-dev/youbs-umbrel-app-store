@@ -92,6 +92,19 @@ medias:
     lien: http://umbrel.local:8896
     jeton: ""
 
+# Onglet Fichiers maison : derniers documents modifies dans Paperless, derniers medias ajoutes a Jellyfin.
+# Jellyfin reprend l'adresse et la cle de la partie medias ci-dessus.
+# Accueil est sans mot de passe : toute personne qui l'ouvre voit les titres des documents. Pour en limiter
+# la liste, creer dans Paperless un utilisateur qui ne voit que certains documents et utiliser son jeton.
+fichiers_maison:
+  # Nombre de lignes par carte (50 au maximum)
+  nombre: 10
+  # Paperless-ngx (Umbrel) : jeton d'API dans Mon profil, en haut a droite de Paperless
+  paperless:
+    url: http://host.docker.internal:2349
+    lien: http://umbrel.local:2349
+    jeton: ""
+
 # Onglet Reseau : la carte de Homelable en lecture seule (Live View).
 # Dans Homelable, ouvrir le bon canevas, cliquer sur View, puis coller ici l'adresse de la page ouverte.
 # Le lien contient une cle : toute personne qui ouvre Accueil voit la carte et peut lire cette cle.

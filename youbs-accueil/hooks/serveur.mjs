@@ -8,6 +8,7 @@ import {load} from './js-yaml.mjs'
 import * as sources from './sources.mjs'
 import * as debit from './debit.mjs'
 import * as medias from './medias.mjs'
+import * as fichiers from './fichiers.mjs'
 
 const PORT = Number(process.env.PORT ?? 3000)
 const DONNEES = process.env.DATA_DIR ?? '/data'
@@ -258,6 +259,20 @@ async function collecterMedias() {
 	}
 }
 
+// ---------- Onglet Fichiers maison : collecte a l'ouverture, gardee une minute ----------
+
+let etatFichiers = null
+let collecteFichiers = null
+function lireFichiers() {
+	if (etatFichiers && Date.now() - etatFichiers.maj < 60_000) return etatFichiers
+	chargerConfig()
+	collecteFichiers ??= fichiers
+		.collecter(config.fichiers_maison ?? {}, config.medias ?? {})
+		.then((etat) => (etatFichiers = etat))
+		.finally(() => (collecteFichiers = null))
+	return collecteFichiers
+}
+
 createServer(async (requete, reponse) => {
 	const {pathname} = new URL(requete.url, 'http://local')
 	try {
@@ -268,6 +283,7 @@ createServer(async (requete, reponse) => {
 			if (!etatMedias) await collecterMedias()
 			return envoyerJson(reponse, 200, {...etatMedias, erreur_config: configErreur})
 		}
+		if (chemin === '/api/fichiers') return envoyerJson(reponse, 200, {...(await lireFichiers()), erreur_config: configErreur})
 		if (chemin === '/api/reseau') {
 			chargerConfig()
 			const {lien, lien_https} = config.homelable ?? {}
