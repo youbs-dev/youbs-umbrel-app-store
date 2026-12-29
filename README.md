@@ -28,7 +28,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Pingvin Share X | `youbs-pingvin-share-x` | 2.3.0 |
 | File Browser (partage) | `youbs-filebrowser` | 2.63.23 |
 | Overlook | `youbs-overlook` | 0.9.0 |
-| HolyArrs | `youbs-holyarrs` | 1.4.16 |
+| HolyArrs | `youbs-holyarrs` | 1.4.21 |
 | Valet | `youbs-valet` | 0.10.0 |
 | Bield | `youbs-bield` | 0.13.0 |
 | Staaash | `youbs-staaash` | 2.2.3 |
