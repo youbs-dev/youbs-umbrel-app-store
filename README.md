@@ -19,7 +19,6 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Sonarr | `youbs-sonarr` | 4.0.20.3014-1 |
 | Lidarr | `youbs-lidarr` | 3.1.6.5079 |
 | Prowlarr | `youbs-prowlarr` | 3.2.1.5871 |
-| Carbure | `youbs-carbure` | 1.14.0 |
 | Suivi de prix | `youbs-suivi-prix` | 0.4.0 |
 | MoneyMatter | `youbs-moneymatter` | 0.37.1 |
 | OpenTAKServer | `youbs-opentakserver` | 1.8.4 |
