@@ -6,12 +6,12 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 
 | App | ID | Version |
 | --- | --- | --- |
-| Dawarich | `youbs-dawarich` | 1.26.5 |
+| Dawarich | `youbs-dawarich` | 1.26.6 |
 | Bambuddy | `youbs-bambuddy` | 1.4.1 |
 | Rclone Seedbox | `youbs-rclone` | 1.76.1.1 |
 | wger | `youbs-wger` | 2.7.1 |
 | Lab Inventory | `youbs-lab-inventory` | 0.9.4 |
-| Headscale (+ Headplane) | `youbs-headscale` | 0.29.9 |
+| Headscale (+ Headplane) | `youbs-headscale` | 0.29.9.1 |
 | Tailscale (Headscale) | `youbs-tailscale` | 1.106.6 |
 | Pi-hole (eno1) | `youbs-pihole` | 2026.12.0 |
 | Radarr | `youbs-radarr` | 7.1.2 |
@@ -19,13 +19,13 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Lidarr | `youbs-lidarr` | 3.1.6.5079 |
 | Prowlarr | `youbs-prowlarr` | 3.2.1.5871 |
 | Suivi de prix | `youbs-suivi-prix` | 0.4.0 |
-| MoneyMatter | `youbs-moneymatter` | 0.37.1 |
+| MoneyMatter | `youbs-moneymatter` | 0.37.2 |
 | OpenTAKServer | `youbs-opentakserver` | 1.8.4 |
 | Notesnook (serveur de synchro) | `youbs-notesnook` | 1.0-beta.38 |
 | UniFi Network | `youbs-unifi` | 10.6.111 |
 | Pingvin Share X | `youbs-pingvin-share-x` | 2.3.0 |
 | Overlook | `youbs-overlook` | 0.9.0 |
-| HolyArrs | `youbs-holyarrs` | 1.4.16 |
+| HolyArrs | `youbs-holyarrs` | 1.4.21 |
 | Bield | `youbs-bield` | 0.13.0 |
 | Widget CPU | `youbs-cpu-widget` | 1.1.0 |
 | Accueil (test) | `youbs-accueil` | 0.1.29 |
