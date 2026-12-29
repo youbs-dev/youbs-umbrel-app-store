@@ -21,7 +21,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Prowlarr | `youbs-prowlarr` | 3.2.1.5871 |
 | Carbure | `youbs-carbure` | 1.14.0 |
 | Suivi de prix | `youbs-suivi-prix` | 0.4.0 |
-| MoneyMatter | `youbs-moneymatter` | 0.37.1 |
+| MoneyMatter | `youbs-moneymatter` | 0.37.2 |
 | OpenTAKServer | `youbs-opentakserver` | 1.8.4 |
 | Notesnook (serveur de synchro) | `youbs-notesnook` | 1.0-beta.38 |
 | UniFi Network | `youbs-unifi` | 10.6.111 |
