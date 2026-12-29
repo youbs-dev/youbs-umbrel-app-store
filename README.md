@@ -7,7 +7,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | App | ID | Version |
 | --- | --- | --- |
 | Watcharr | `youbs-watcharr` | 4.3.0.1 |
-| Dawarich | `youbs-dawarich` | 1.26.5 |
+| Dawarich | `youbs-dawarich` | 1.26.6 |
 | Bambuddy | `youbs-bambuddy` | 1.4.1 |
 | Rclone Seedbox | `youbs-rclone` | 1.76.1.1 |
 | wger | `youbs-wger` | 2.7.1 |
