@@ -29,7 +29,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | File Browser (partage) | `youbs-filebrowser` | 2.63.23 |
 | Overlook | `youbs-overlook` | 0.9.0 |
 | HolyArrs | `youbs-holyarrs` | 1.4.21 |
-| Valet | `youbs-valet` | 0.10.0 |
+| Valet | `youbs-valet` | 0.10.1 |
 | Bield | `youbs-bield` | 0.13.0 |
 | Staaash | `youbs-staaash` | 2.2.3 |
 | Homepage | `youbs-homepage` | 2.11.0 |
