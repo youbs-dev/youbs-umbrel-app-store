@@ -6,7 +6,6 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 
 | App | ID | Version |
 | --- | --- | --- |
-| Watcharr | `youbs-watcharr` | 4.3.0.1 |
 | Dawarich | `youbs-dawarich` | 1.26.6 |
 | Bambuddy | `youbs-bambuddy` | 1.4.1 |
 | Rclone Seedbox | `youbs-rclone` | 1.76.1.1 |
@@ -19,20 +18,15 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Sonarr | `youbs-sonarr` | 4.0.20.3014-1 |
 | Lidarr | `youbs-lidarr` | 3.1.6.5079 |
 | Prowlarr | `youbs-prowlarr` | 3.2.1.5871 |
-| Carbure | `youbs-carbure` | 1.14.0 |
 | Suivi de prix | `youbs-suivi-prix` | 0.4.0 |
 | MoneyMatter | `youbs-moneymatter` | 0.37.2 |
 | OpenTAKServer | `youbs-opentakserver` | 1.8.4 |
 | Notesnook (serveur de synchro) | `youbs-notesnook` | 1.0-beta.38 |
 | UniFi Network | `youbs-unifi` | 10.6.111 |
 | Pingvin Share X | `youbs-pingvin-share-x` | 2.3.0 |
-| File Browser (partage) | `youbs-filebrowser` | 2.63.23 |
 | Overlook | `youbs-overlook` | 0.9.0 |
 | HolyArrs | `youbs-holyarrs` | 1.4.21 |
-| Valet | `youbs-valet` | 0.10.1 |
 | Bield | `youbs-bield` | 0.13.0 |
-| Staaash | `youbs-staaash` | 2.2.3 |
-| Homepage | `youbs-homepage` | 2.11.0 |
 | Widget CPU | `youbs-cpu-widget` | 1.1.0 |
 | Accueil (test) | `youbs-accueil` | 0.1.29 |
 | Sauvegardes | `youbs-sauvegardes` | 0.1.0 |
@@ -66,11 +60,10 @@ nécessaire à l'app doit être copié ou généré par `hooks/pre-start`.
 | --- | --- | --- |
 | Lab Inventory | `src/lab-inventory/` | image `ghcr.io/youbs-dev/lab-inventory` |
 | Suivi de prix | `src/suivi-prix/` | image `ghcr.io/youbs-dev/suivi-prix` |
-| Watcharr (correctifs) | `src/watcharr/` | image `ghcr.io/youbs-dev/watcharr` |
 | Accueil | `youbs-accueil/hooks/` | livrée avec l'app |
 | Widget CPU | `youbs-cpu-widget/hooks/` | livrée avec l'app |
 | Sauvegardes | `youbs-sauvegardes/hooks/` | livrée avec l'app |
 
 Les images sont construites par GitHub Actions à chaque modification sur `main`, avec le tag de la version indiquée dans
 `umbrel-app.yml`. Pour publier une nouvelle version : modifier le code, augmenter `version` dans `umbrel-app.yml` et mettre
-le même tag d'image dans `docker-compose.yml`. Pour Watcharr, voir aussi `src/watcharr/README.md`.
+le même tag d'image dans `docker-compose.yml`.
