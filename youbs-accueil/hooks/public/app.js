@@ -46,7 +46,7 @@ function afficher() {
 	if (partie === 'infrastructure') return infrastructure()
 	if (partie === 'medias') return vueMedias()
 	if (partie === 'reseau') return vueReseau()
-	contenu.innerHTML = `<p class="bientot">La partie « ${esc(PARTIES.find(([c]) => c === partie)?.[1] ?? '')} » arrive dans une prochaine version.</p>`
+	return vueFichiers()
 }
 window.addEventListener('hashchange', afficher)
 
@@ -815,6 +815,43 @@ function carteMusique(c) {
 				.join('')}</ul></details>`
 		: ''
 	return `<section class="carte ${c.etat}">${enteteMedia(c)}${stats}${lecteurs}${fournisseurs}</section>`
+}
+
+// ---------- Onglet Fichiers maison ----------
+
+async function vueFichiers() {
+	if (partieAffichee !== 'fichiers') return
+	let d
+	try {
+		d = await api('/api/fichiers')
+	} catch (erreur) {
+		if (partieAffichee !== 'fichiers') return
+		contenu.innerHTML = `<p class="erreur-texte">Impossible de lire les derniers fichiers : ${esc(erreur.message)}</p>`
+		minuterie = setTimeout(vueFichiers, 60000)
+		return
+	}
+	if (partieAffichee !== 'fichiers') return
+	const sous = {
+		paperless: (c) => `Derniers documents mis à jour${c.total != null ? ` · ${plusieurs(c.total, 'document', 'documents')} au total` : ''}`,
+		jellyfin: () => 'Derniers médias ajoutés',
+	}
+	contenu.innerHTML = `${d.erreur_config ? `<p class="erreur-texte">${esc(d.erreur_config)}</p>` : ''}
+		${section('fichiers', 'Fichiers maison', d.cartes.map((c) => (c.etat == null ? carteAConfigurer(c) : c.etat === 'erreur' ? carteInjoignable(c) : carteFichiers(c, sous[c.cle](c)))).join(''), etatGlobal(d.cartes.filter((c) => c.etat)))}
+		<p class="discret" style="margin-top:24px;font-size:12px">Mis à jour à ${heure(d.maj)}</p>`
+	minuterie = setTimeout(vueFichiers, 60000)
+}
+
+function carteFichiers(c, sous) {
+	const liste = c.elements.length
+		? `<ul class="services">${c.elements
+				.map((e) => {
+					const lien = lienSur(e.lien)
+					const titre = lien ? `<a class="fichier" href="${lien}" target="_blank" rel="noopener" title="${esc(e.titre)}">${esc(e.titre)}</a>` : esc(e.titre)
+					return ligne(recent(e.t, 1), titre, esc(e.detail), quand(e.t), e.t ? jourHeure(e.t) : '')
+				})
+				.join('')}</ul>`
+		: '<div class="discret detail-ligne">Rien à afficher.</div>'
+	return `<section class="carte ${c.etat}">${entete(c, esc(sous))}${liste}</section>`
 }
 
 // ---------- Onglet Reseau : carte de Homelable (Live View) ----------

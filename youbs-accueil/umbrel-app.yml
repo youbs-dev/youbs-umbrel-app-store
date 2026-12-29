@@ -4,7 +4,7 @@ name: Accueil
 tagline: La page d'accueil de la maison
 icon: https://raw.githubusercontent.com/youbs-dev/youbs-umbrel-app-store/main/youbs-accueil/icon.svg
 category: developer
-version: "0.1.29"
+version: "0.1.30"
 port: 8504
 description: >-
   Accueil est la page d'accueil de la maison : une seule page, sans mot de passe, avec quatre onglets
@@ -28,6 +28,10 @@ description: >-
   voit la carte.
 
 
+  L'onglet Fichiers maison montre les derniers documents mis à jour dans Paperless et les derniers médias ajoutés à
+  Jellyfin. Accueil étant sans mot de passe, toute personne qui l'ouvre voit les titres des documents.
+
+
   Santé des disques : un petit service à part lit l'état SMART de chaque disque toutes les 30 minutes (il
   est en mode privilégié, car smartctl doit lire les disques directement). Le RAID logiciel (mdadm) est lu
   dans /proc/mdstat. Sur ZimaOS, activer les plugins smart et raid de Glances.
@@ -42,8 +46,10 @@ repo: https://github.com/youbs-dev/youbs-umbrel-app-store/tree/main/youbs-accuei
 support: https://github.com/youbs-dev/youbs-umbrel-app-store/issues
 gallery: []
 releaseNotes: >-
-  Nouvel onglet Réseau : la carte de Homelable en lecture seule. Demande Homelable 4.0.0.1 et son lien Live View
-  dans config.yaml (rubrique homelable).
+  Onglet Fichiers maison : les derniers documents mis à jour dans Paperless et les derniers médias ajoutés à Jellyfin.
+  Jellyfin reprend le réglage de l'onglet Médias. Pour Paperless, ajoutez une rubrique fichiers_maison dans
+  config.yaml, avec l'adresse et un jeton d'API. Les titres des documents sont visibles par toute personne qui
+  ouvre Accueil.
 dependencies: []
 path: ""
 defaultUsername: ""
