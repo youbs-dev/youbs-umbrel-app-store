@@ -1,11 +1,37 @@
 // Onglet Fichiers maison : derniers documents modifies dans Paperless-ngx et derniers medias
 // ajoutes a Jellyfin. L'app ne fait que lire. Le jeton et la cle restent ici, cote serveur.
+import http from 'node:http'
+import https from 'node:https'
 import {base, carte, date, enErreur, lire} from './medias.mjs'
 
 const nombre = (v) => Math.min(Math.max(Math.trunc(Number(v)) || 10, 1), 50)
 const nonConfigure = (cle, nom, quoi) => ({cle, nom, etat: null, info: `À configurer : ${quoi} dans config.yaml`})
 
 // ---------- Paperless-ngx ----------
+
+// fetch ignore l'en-tete Host : cette lecture passe donc par node:http
+function lireAvecHote(adresse, headers) {
+	const {protocol, pathname} = new URL(adresse)
+	return new Promise((resoudre, rejeter) => {
+		const requete = (protocol === 'https:' ? https : http).get(adresse, {headers, signal: AbortSignal.timeout(8000)}, (reponse) => {
+			const morceaux = []
+			reponse.on('data', (m) => morceaux.push(m))
+			reponse.on('error', rejeter)
+			reponse.on('end', () => {
+				const code = reponse.statusCode
+				if (code === 401 || code === 403) return rejeter(new Error(`clé d'API refusée (${code}) sur ${pathname}`))
+				if (code === 400) return rejeter(new Error(`nom d'hôte ${headers.host} refusé (400) : mettre dans « lien » l'adresse utilisée dans le navigateur`))
+				if (code !== 200) return rejeter(new Error(`${code} ${reponse.statusMessage} sur ${pathname}`))
+				try {
+					resoudre(JSON.parse(Buffer.concat(morceaux).toString('utf8')))
+				} catch {
+					rejeter(new Error(`réponse illisible sur ${pathname}`))
+				}
+			})
+		})
+		requete.on('error', rejeter)
+	})
+}
 
 export async function paperless(config, limite) {
 	const nom = config.nom ?? 'Paperless'
@@ -14,8 +40,13 @@ export async function paperless(config, limite) {
 	try {
 		// Seulement les champs affiches : ni le contenu ni les notes des documents ne sont demandes
 		const champs = 'id,title,added,modified'
-		const reponse = await lire(`${base(config.url)}/api/documents/?ordering=-modified&page_size=${limite}&fields=${champs}`, {
-			headers: {authorization: `Token ${config.jeton}`, accept: 'application/json'},
+		const adresse = `${base(config.url)}/api/documents/?ordering=-modified&page_size=${limite}&fields=${champs}`
+		const headers = {authorization: `Token ${config.jeton}`, accept: 'application/json'}
+		// Si PAPERLESS_URL ou PAPERLESS_ALLOWED_HOSTS est regle, Paperless refuse (400) les autres noms, dont
+		// host.docker.internal : on se presente alors avec le nom du lien, celui utilise dans le navigateur.
+		const reponse = await lire(adresse, {headers}).catch((erreur) => {
+			if (erreur.statut !== 400) throw erreur
+			return lireAvecHote(adresse, {...headers, host: new URL(lien).host})
 		})
 		return carte({
 			cle: 'paperless',
