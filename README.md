@@ -30,7 +30,6 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | Valet | `youbs-valet` | 0.10.0 |
 | Bield | `youbs-bield` | 0.13.0 |
 | Staaash | `youbs-staaash` | 2.2.3 |
-| Homepage | `youbs-homepage` | 2.11.0 |
 | Widget CPU | `youbs-cpu-widget` | 1.1.0 |
 | Accueil (test) | `youbs-accueil` | 0.1.29 |
 | Sauvegardes | `youbs-sauvegardes` | 0.1.0 |
