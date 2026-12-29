@@ -14,7 +14,8 @@ export async function lire(url, options = {}) {
 	}
 	if (reponse.status === 401 || reponse.status === 403)
 		throw new Error(`clé d'API refusée (${reponse.status}) sur ${new URL(url).pathname}`)
-	if (!reponse.ok) throw new Error(`${reponse.status} ${reponse.statusText} sur ${new URL(url).pathname}`)
+	if (!reponse.ok)
+		throw Object.assign(new Error(`${reponse.status} ${reponse.statusText} sur ${new URL(url).pathname}`), {statut: reponse.status})
 	return reponse.json()
 }
 
