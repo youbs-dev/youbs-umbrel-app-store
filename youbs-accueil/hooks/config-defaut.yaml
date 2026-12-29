@@ -29,6 +29,8 @@ infrastructure:
       # Dossier des sauvegardes d'applications, un sous-dossier par application (vide : desactive)
       applications: /media/Storage/Backup/Appli
       alerte_applications_j: 8
+      # Applications a ne pas verifier (nom du sous-dossier), par exemple [Mealie, Wallos]
+      applications_masquees: []
 
   # Home Assistant : jeton longue duree (Profil > Securite > Jetons d'acces longue duree)
   homeassistant:

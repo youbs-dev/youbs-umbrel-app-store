@@ -28,7 +28,7 @@ App store communautaire pour umbrelOS, pour installer des applications absentes 
 | HolyArrs | `youbs-holyarrs` | 1.4.21 |
 | Bield | `youbs-bield` | 0.13.0 |
 | Widget CPU | `youbs-cpu-widget` | 1.1.0 |
-| Accueil (test) | `youbs-accueil` | 0.1.29 |
+| Accueil (test) | `youbs-accueil` | 0.1.30 |
 | Sauvegardes | `youbs-sauvegardes` | 0.1.0 |
 | Homelable | `youbs-homelable` | 4.0.0.1 |
 | Pocket ID | `youbs-pocket-id` | 3.5.0 |

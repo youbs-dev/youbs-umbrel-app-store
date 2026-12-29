@@ -507,10 +507,11 @@ export async function zimaos(config, s) {
 			const applis = serviceSmart.sauvegardes_applis
 			if (Array.isArray(applis)) {
 				const limiteJ = config.sauvegardes?.alerte_applications_j ?? 8
+				const nonSuivies = new Set([config.sauvegardes?.applications_masquees ?? []].flat().map((n) => String(n).trim().toLowerCase()))
 				mesures.sauvegardes_applis = {
 					dossier: dossierApplis,
 					limite_j: limiteJ,
-					liste: applis.map((a) => ({
+					liste: applis.filter((a) => !nonSuivies.has(a.nom.toLowerCase())).map((a) => ({
 						...a,
 						etat: !a.t ? 'attention' : Date.now() - a.t > limiteJ * 86400_000 ? 'attention' : 'ok',
 					})),
